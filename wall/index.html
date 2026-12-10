@@ -1,1 +1,1056 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>흙막이 해석·설계</title>
+<meta name="claude:search" content="SUNEX 형태의 흙막이(가설 토류벽) 해석·설계 웹앱. 지층·벽체·버팀보를 입력하면 탄소성보법으로 굴착 단계별 변위·휨모멘트·전단력을 계산하고 부재·근입장·보일링·히빙을 검토한다. 단면 도해와 계산식, O.K/N.G 판정을 보여 주며 한국어·중국어·미얀마어·태국어 전환과 PDF·Excel 저장을 지원한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Sans+Myanmar:wght@400;500;700&family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+/* VOICE: 현장 엔지니어용 계산 도구 — 차분하고 정확, 장식 없음
+   IDEA: 도면과 계산서 — 지층 단면도 옆에 같은 깊이 축으로 해석 결과가 나란히 놓인 설계도판
+   PICTURE: 단계별 굴착 단면 + 토압·변위·모멘트·전단력도
+   COLOUR and TYPE: 콘크리트 백색 바탕, 강재 청회색, 안전 주황 강조, 지층은 흙색 / Noto Sans 다국어
+   LAYOUT: 좌측 입력, 우측 도해·요약·에이전트, 하단 계산서 */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f4f1,#11161a);--panel:light-dark(#ffffff,#1a2127);--line:light-dark(#d9ddd8,#2c363e);
+--ink:light-dark(#17212a,#e4e9ec);--mute:light-dark(#5b6872,#98a5ae);--steel:light-dark(#35505f,#8fb3c7);
+--acc:light-dark(#d9480f,#ff8a4c);--ok:light-dark(#1f7a4d,#5fd39a);--ng:light-dark(#c92a2a,#ff6b6b);--warn:light-dark(#b7791f,#f6c15b);
+--water:light-dark(#1c7ed6,#6cb4ff);--soft:light-dark(#f7f8f6,#151b20)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR","Noto Sans SC","Noto Sans Thai","Noto Sans Myanmar",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+:lang(my) body,body:lang(my){line-height:1.9}
+:lang(th) body,body:lang(th){line-height:1.75}
+button,input,select{font:inherit;color:inherit}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.printonly{display:none}
+</style>
+</head>
+<body>
 
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);padding:10px max(2vw,14px);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+header h1{font-size:19px;margin:0;line-height:1.2}
+header .sub{font-size:13px;color:var(--mute)}
+.brand{display:flex;gap:10px;align-items:center;margin-inline-end:auto}
+.logo{width:34px;height:34px;flex:none}
+.acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.btn{min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--panel);border-radius:8px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--steel)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+select.lang{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 8px}
+</style>
+<header class="noprint">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 34 34" aria-hidden="true"><rect x="0" y="0" width="34" height="34" rx="7" fill="#35505f"/><rect x="0" y="20" width="15" height="14" fill="#b38b5d"/><rect x="19" y="8" width="15" height="26" fill="#c9a97a"/><rect x="15" y="4" width="4" height="30" fill="#e4e9ec"/><rect x="19" y="12" width="15" height="2.5" fill="#ff8a4c"/></svg>
+    <div><h1 data-t="title">흙막이 해석·설계</h1><div class="sub" data-t="sub"></div></div>
+  </div>
+  <div class="acts">
+    <button class="btn pri" id="bRun" data-t="run">계산</button>
+    <button class="btn" id="bOpt" data-t="optimize">자동 최적화</button>
+    <button class="btn" id="bPdf" data-t="pdf">PDF 저장</button>
+    <button class="btn" id="bXls" data-t="excel">Excel 저장</button>
+    <button class="btn" id="bSave" data-t="save">프로젝트 저장</button>
+    <label class="btn" style="display:inline-flex;align-items:center"><span data-t="load">불러오기</span><input type="file" id="fLoad" accept=".json" hidden></label>
+    <select class="lang" id="lang" aria-label="Language"></select>
+  </div>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:14px;padding:14px max(2vw,14px);max-width:1680px;margin:0 auto}
+@media(max-width:1000px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.inp{align-self:start;position:sticky;top:72px;max-height:calc(100vh - 86px);overflow:auto}
+@media(max-width:1000px){.inp{position:static;max-height:none}}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);padding:6px 6px 0;overflow-x:auto;position:sticky;top:0;background:var(--panel);z-index:1}
+.tab{border:0;background:none;padding:10px 12px;min-height:42px;cursor:pointer;color:var(--mute);border-bottom:3px solid transparent;white-space:nowrap}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc);font-weight:700}
+.pane{padding:12px 14px 16px;display:none}.pane.on{display:block}
+.fld{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:8px;align-items:center;padding:5px 0}
+.fld label{font-size:14px;color:var(--mute)}
+.fld input,.fld select,.mini input,.mini select{width:100%;min-height:38px;border:1px solid var(--line);border-radius:7px;background:var(--soft);padding:4px 8px;font-size:16px;text-align:right}
+.fld select,.mini select{text-align:left;font-size:14px}
+.unit{font-size:12px;color:var(--mute);margin-inline-start:4px}
+.blk{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;background:var(--soft)}
+.blk h4{margin:0 0 4px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mini{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+.mini label{font-size:12px;color:var(--mute);display:block}
+.mini input,.mini select{min-height:34px;background:var(--panel)}
+.sw{width:14px;height:14px;border-radius:3px;display:inline-block;vertical-align:-2px;margin-inline-end:6px;border:1px solid #0002}
+.x{border:1px solid var(--line);background:var(--panel);border-radius:6px;min-height:30px;padding:0 8px;cursor:pointer;font-size:12px;color:var(--ng)}
+.note{font-size:12px;color:var(--mute);margin:8px 0 0}
+</style>
+<div class="wrap">
+<aside class="card inp noprint" id="inp">
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div id="panes"></div>
+</aside>
+
+<main style="display:grid;gap:14px">
+<style>
+.prt-cover{padding:22px}
+.hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.hd h2{margin:0;font-size:17px}
+.stg{display:flex;gap:4px;flex-wrap:wrap}
+.stg button{min-height:36px;padding:0 12px;border:1px solid var(--line);background:var(--soft);border-radius:18px;cursor:pointer;white-space:nowrap;font-size:13px}
+.stg button[aria-pressed=true]{background:var(--steel);color:#fff;border-color:var(--steel)}
+.fig{position:relative;height:560px;min-width:860px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:8px 16px 12px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-inline-end:6px}
+</style>
+<section class="card" id="figCard">
+  <div class="hd"><h2><span data-t="stage"></span> · <span id="stgName"></span></h2><div class="stg noprint" id="stg"></div></div>
+  <div class="scroll"><div class="fig" id="fig"><svg id="svg" role="img" aria-label="section and result diagrams"></svg></div></div>
+  <div class="legend" id="legend"></div>
+</section>
+
+<style>
+.sumgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
+@media(max-width:1250px){.sumgrid{grid-template-columns:minmax(0,1fr)}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-bottom:1px solid var(--line)}
+.kpi{background:var(--panel);padding:12px 16px;border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:-1px}
+.kpi .l{font-size:13px;color:var(--mute)}
+.kpi .v{font-size:clamp(22px,2.4vw,30px);font-weight:700;line-height:1.15;white-space:nowrap}
+.kpi .v small{font-size:13px;font-weight:500;color:var(--mute);margin-inline-start:4px}
+.kpi .s{font-size:12px;color:var(--mute)}
+.badge{display:inline-block;padding:1px 9px;border-radius:12px;font-size:12px;font-weight:700;white-space:nowrap}
+.b-OK{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.b-NG{background:color-mix(in srgb,var(--ng) 16%,transparent);color:var(--ng)}
+.b-WARN{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.b-NA{background:color-mix(in srgb,var(--mute) 15%,transparent);color:var(--mute)}
+.big-OK{color:var(--ok)}.big-NG{color:var(--ng)}.big-WARN{color:var(--warn)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{font-weight:500;color:var(--mute);font-size:13px;background:var(--soft)}
+td.n,th.n{text-align:right;white-space:nowrap}.chk td:nth-child(4){white-space:nowrap}
+.chk tr{cursor:pointer}.chk tr:hover td{background:var(--soft)}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;width:90px;display:inline-block;vertical-align:middle;margin-inline-end:6px}
+.bar>b{display:block;height:100%}
+.ag{padding:12px 16px}
+.ag ul{margin:6px 0;padding-inline-start:18px}
+.ag li{margin:4px 0}
+.ag .w{color:var(--warn)}.ag .e{color:var(--ng)}
+.opt{margin-top:8px;padding:10px 12px;border:1px dashed var(--acc);border-radius:8px;font-size:14px}
+</style>
+<div class="sumgrid">
+<section class="card">
+  <div class="hd"><h2 data-t="summary"></h2><span id="overall"></span></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="scroll"><table class="chk" id="chkTbl"></table></div>
+</section>
+<div style="display:grid;gap:14px;align-content:start">
+<section class="card">
+  <div class="hd"><h2 data-t="supTable"></h2></div>
+  <div class="scroll"><table id="supTbl"></table></div>
+</section>
+<section class="card noprint">
+  <div class="hd"><h2 data-t="agent"></h2></div>
+  <div class="ag" id="agent"></div>
+</section>
+</div>
+</div>
+
+<style>
+.rec{padding:14px 16px;border-bottom:1px solid var(--line);break-inside:avoid}
+.rec h3{margin:0 0 8px;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rec h3 .tg{font-size:12px;color:var(--mute);font-weight:400}
+.rg{display:grid;grid-template-columns:90px minmax(0,1fr);gap:4px 12px;font-size:14px;align-items:baseline}
+.rg>span:nth-child(odd){color:var(--mute);font-size:13px}
+.rg .k{overflow-x:auto;overflow-y:hidden;padding:2px 0}
+.rec.hl{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.cond td{font-size:13px}
+</style>
+<section class="card printonly" id="cond"></section>
+<section class="card">
+  <div class="hd"><h2 data-t="calc"></h2><span class="note" data-t="model" style="margin:0;max-width:820px"></span></div>
+  <div id="recs"></div>
+</section>
+<p class="note" id="trnote" style="padding:0 4px"></p>
+</main>
+</div>
+
+<style>
+@media print{
+  @page{size:A4;margin:14mm 12mm}
+  :root{color-scheme:light}
+  body{background:#fff;font-size:11pt}
+  .noprint{display:none!important}.printonly{display:block!important}
+  .wrap{display:block;padding:0}.card{border:0;border-radius:0;margin-bottom:6mm}
+  .fig{min-width:0;height:150mm}.scroll{overflow:visible}
+  .sumgrid{display:block}
+  .rec{padding:6px 0}
+  #cond{break-after:page}
+  .hd{padding:6px 0}
+}
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+/* ===== 다국어 사전 [ko, zh-CN, my, th] — 미얀마어·태국어는 현지 엔지니어 검토 필요 ===== */
+const LANGS = ['ko', 'zh-CN', 'my', 'th'];
+const LNAME = { ko: '한국어', 'zh-CN': '中文', my: 'မြန်မာ', th: 'ไทย' };
+const T = {
+  title: ['흙막이 해석·설계', '基坑支护分析与设计', 'မြေထိန်းနံရံ ခွဲခြမ်းစိတ်ဖြာမှုနှင့် ဒီဇိုင်း', 'วิเคราะห์และออกแบบระบบกันดิน'],
+  sub: ['탄소성보법 · 관용법 · 부재 및 안정 검토', '弹塑性法 · 经验法 · 构件与稳定验算', 'Elasto-plastic နည်း · ရိုးရာနည်း · အစိတ်အပိုင်းနှင့် တည်ငြိမ်မှု စစ်ဆေးခြင်း', 'วิธียืดหยุ่น-พลาสติก · วิธีดั้งเดิม · ตรวจสอบชิ้นส่วนและเสถียรภาพ'],
+  run: ['계산', '计算', 'တွက်ချက်ရန်', 'คำนวณ'],
+  optimize: ['자동 최적화', '自动优化', 'အလိုအလျောက် အကောင်းဆုံးရွေးရန်', 'ปรับขนาดอัตโนมัติ'],
+  pdf: ['PDF 저장', '保存 PDF', 'PDF သိမ်းရန်', 'บันทึก PDF'],
+  excel: ['Excel 저장', '保存 Excel', 'Excel သိမ်းရန်', 'บันทึก Excel'],
+  save: ['프로젝트 저장', '保存项目', 'ပရောဂျက် သိမ်းရန်', 'บันทึกโครงการ'],
+  load: ['불러오기', '打开项目', 'ဖွင့်ရန်', 'เปิดโครงการ'],
+  reset: ['예제 복원', '恢复示例', 'နမူနာ ပြန်ယူရန်', 'คืนค่าตัวอย่าง'],
+  tGen: ['일반', '常规', 'အထွေထွေ', 'ทั่วไป'],
+  tSoil: ['지반', '地层', 'မြေလွှာ', 'ชั้นดิน'],
+  tWall: ['벽체', '围护墙', 'နံရံ', 'กำแพง'],
+  tSup: ['지보재', '支撑', 'ထောက်တန်း', 'ค้ำยัน'],
+  tSet: ['설정', '设置', 'ဆက်တင်', 'ตั้งค่า'],
+  name: ['현장명', '工程名称', 'လုပ်ငန်းခွင်အမည်', 'ชื่อโครงการ'],
+  section: ['검토 단면', '验算断面', 'စစ်ဆေးသည့် ဖြတ်ပိုင်း', 'หน้าตัดที่ตรวจสอบ'],
+  designer: ['설계자', '设计者', 'ဒီဇိုင်းရေးဆွဲသူ', 'ผู้ออกแบบ'],
+  date: ['작성일', '日期', 'ရက်စွဲ', 'วันที่'],
+  H: ['최종 굴착깊이', '最终开挖深度', 'နောက်ဆုံး တူးဖော်အနက်', 'ความลึกขุดสุดท้าย'],
+  q: ['상재하중', '地面超载', 'မျက်နှာပြင်ဝန်', 'น้ำหนักบรรทุกผิวดิน'],
+  water: ['배면 지하수위 (공란=없음)', '坑外地下水位（空=无）', 'နောက်ဘက် မြေအောက်ရေအဆင့် (ဗလာ=မရှိ)', 'ระดับน้ำใต้ดินด้านหลัง (ว่าง=ไม่มี)'],
+  over: ['단계별 여굴', '分步超挖深度', 'အဆင့်တိုင်း ပိုတူးအနက်', 'ขุดเกินแต่ละขั้น'],
+  layer: ['지층', '土层', 'မြေလွှာ', 'ชั้นดิน'],
+  lname: ['지층명', '土层名称', 'အလွှာအမည်', 'ชื่อชั้นดิน'],
+  thick: ['두께', '厚度', 'အထူ', 'ความหนา'],
+  gt: ['습윤단위중량', '天然重度', 'စိုယူနစ်အလေးချိန်', 'หน่วยน้ำหนักดินชื้น'],
+  gs: ['포화단위중량', '饱和重度', 'ရေပြည့်ယူနစ်အလေးချိန်', 'หน่วยน้ำหนักดินอิ่มตัว'],
+  c: ['점착력', '黏聚力', 'ကပ်ငြိအား', 'แรงยึดเกาะ'],
+  phi: ['내부마찰각', '内摩擦角', 'အတွင်းပွတ်တိုက်ထောင့်', 'มุมเสียดทานภายใน'],
+  kh: ['수평지반반력계수', '水平基床系数', 'အလျားလိုက် မြေတုံ့ပြန်ကိန်း', 'สัมประสิทธิ์แรงต้านดินแนวราบ'],
+  add: ['추가', '添加', 'ထည့်ရန်', 'เพิ่ม'],
+  del: ['삭제', '删除', 'ဖျက်ရန်', 'ลบ'],
+  wallType: ['벽체 형식', '围护形式', 'နံရံအမျိုးအစား', 'ชนิดกำแพง'],
+  hpile: ['H-Pile + 토류판', 'H型钢桩 + 挡土板', 'H-Pile + သစ်သားပြား', 'เสาเข็ม H + แผ่นไม้กันดิน'],
+  sheet: ['강널말뚝', '钢板桩', 'သံပြားတိုင် (Sheet Pile)', 'เข็มพืดเหล็ก'],
+  wallLen: ['벽체 길이', '墙长', 'နံရံအရှည်', 'ความยาวกำแพง'],
+  spacing: ['엄지말뚝 간격', '桩间距', 'တိုင်အကွာအဝေး', 'ระยะห่างเสาเข็ม'],
+  wallSec: ['벽체 단면', '墙体截面', 'နံရံ ဖြတ်ပိုင်း', 'หน้าตัดกำแพง'],
+  lagT: ['토류판 두께', '挡土板厚度', 'သစ်သားပြား အထူ', 'ความหนาแผ่นไม้กันดิน'],
+  effN: ['굴착면 아래 유효폭 계수 (×B)', '坑底以下有效宽度系数 (×B)', 'တူးမျက်နှာအောက် ထိရောက်အကျယ်ကိန်း (×B)', 'ตัวคูณความกว้างประสิทธิผลใต้ก้นหลุม (×B)'],
+  supLabel: ['명칭', '名称', 'အမည်', 'ชื่อ'],
+  depth: ['설치깊이', '设置深度', 'တပ်ဆင်အနက်', 'ความลึกติดตั้ง'],
+  hsp: ['수평간격', '水平间距', 'အလျားလိုက်အကွာ', 'ระยะห่างแนวราบ'],
+  len: ['버팀보 길이', '支撑长度', 'ထောက်တန်းအရှည်', 'ความยาวค้ำยัน'],
+  strutSec: ['버팀보 단면', '支撑截面', 'ထောက်တန်း ဖြတ်ပိုင်း', 'หน้าตัดค้ำยัน'],
+  waleSec: ['띠장 단면', '围檩截面', 'ဘေးတန်း (Wale) ဖြတ်ပိုင်း', 'หน้าตัดคานรัด'],
+  pre: ['선행하중', '预加轴力', 'ကြိုတင်ဝန်', 'แรงอัดล่วงหน้า'],
+  Lx: ['좌굴길이 Lx', '计算长度 Lx', 'ကွေးညွှတ်အရှည် Lx', 'ความยาวโก่งเดาะ Lx'],
+  Ly: ['좌굴길이 Ly', '计算长度 Ly', 'ကွေးညွှတ်အရှည် Ly', 'ความยาวโก่งเดาะ Ly'],
+  temp: ['온도하중', '温度荷载', 'အပူချိန်ဝန်', 'แรงจากอุณหภูมิ'],
+  epMethod: ['주동토압 산정법', '主动土压力计算方法', 'Active မြေဖိအား တွက်နည်း', 'วิธีคำนวณแรงดันดินเชิงรุก'],
+  inc: ['가설 허용응력 할증계수', '临时结构容许应力提高系数', 'ယာယီတည်ဆောက်ပုံ ခွင့်ပြုဖိစီးမှု တိုးကိန်း', 'ตัวคูณเพิ่มหน่วยแรงที่ยอมให้ (ชั่วคราว)'],
+  fb: ['강재 허용휨응력 (기본)', '钢材容许弯曲应力（基本）', 'သံမဏိ ခွင့်ပြု ကွေးဖိစီးမှု', 'หน่วยแรงดัดที่ยอมให้ของเหล็ก'],
+  fv: ['강재 허용전단응력 (기본)', '钢材容许剪应力（基本）', 'သံမဏိ ခွင့်ပြု ညှပ်ဖိစီးမှု', 'หน่วยแรงเฉือนที่ยอมให้ของเหล็ก'],
+  fwood: ['토류판 허용휨응력', '挡土板容许弯曲应力', 'သစ်သားပြား ခွင့်ပြု ကွေးဖိစီးမှု', 'หน่วยแรงดัดที่ยอมให้ของแผ่นไม้'],
+  sfEmb: ['근입장 안전율', '入土深度安全系数', 'မြုပ်အနက် ဘေးကင်းကိန်း', 'อัตราส่วนความปลอดภัยความลึกฝัง'],
+  sfBoil: ['보일링 안전율', '管涌安全系数', 'Boiling ဘေးကင်းကိန်း', 'อัตราส่วนความปลอดภัยบอยลิ่ง'],
+  sfHeave: ['히빙 안전율', '隆起安全系数', 'Heaving ဘေးကင်းကိန်း', 'อัตราส่วนความปลอดภัยการยกตัว'],
+  allowDisp: ['허용 수평변위', '容许水平位移', 'ခွင့်ပြု အလျားလိုက်ရွေ့လျားမှု', 'การเคลื่อนตัวแนวราบที่ยอมให้'],
+  mesh: ['보요소 크기', '梁单元尺寸', 'Beam element အရွယ်', 'ขนาดชิ้นส่วนคาน'],
+  maxIt: ['최대 반복횟수', '最大迭代次数', 'အများဆုံး ထပ်ခါတွက်အကြိမ်', 'จำนวนรอบสูงสุด'],
+  designR: ['지보재 설계반력', '支撑设计反力', 'ထောက်တန်း ဒီဇိုင်းတုံ့ပြန်အား', 'แรงปฏิกิริยาออกแบบค้ำยัน'],
+  rMax: ['탄소성·관용법 중 큰 값', '弹塑性法与经验法取大值', 'နှစ်နည်းမှ ကြီးသောတန်ဖိုး', 'ค่ามากกว่าระหว่างสองวิธี'],
+  rEp: ['탄소성보법 결과', '弹塑性法结果', 'Elasto-plastic ရလဒ်', 'ผลวิธียืดหยุ่น-พลาสติก'],
+  setNote: ['할증계수·허용응력·안전율은 적용 기준 및 발주처 지침에 맞게 확인 후 사용하십시오.', '提高系数、容许应力和安全系数请按适用规范及业主要求确认后使用。', 'တိုးကိန်း၊ ခွင့်ပြုဖိစီးမှုနှင့် ဘေးကင်းကိန်းများကို သက်ဆိုင်ရာ စံနှုန်းအတိုင်း စစ်ဆေးပြီးမှ အသုံးပြုပါ။', 'โปรดตรวจสอบตัวคูณ หน่วยแรงที่ยอมให้ และอัตราส่วนความปลอดภัยตามมาตรฐานที่ใช้ก่อนใช้งาน'],
+  stage: ['굴착단계', '开挖阶段', 'တူးဖော်မှုအဆင့်', 'ขั้นตอนการขุด'],
+  final: ['최종', '最终', 'နောက်ဆုံး', 'สุดท้าย'],
+  secView: ['단면', '断面', 'ဖြတ်ပိုင်း', 'หน้าตัด'],
+  pres: ['토압·반력', '土压力·反力', 'မြေဖိအား', 'แรงดันดิน'],
+  disp: ['수평변위', '水平位移', 'အလျားလိုက်ရွေ့လျားမှု', 'การเคลื่อนตัว'],
+  moment: ['휨모멘트', '弯矩', 'ကွေးမိုမင့်', 'โมเมนต์ดัด'],
+  shear: ['전단력', '剪力', 'ညှပ်အား', 'แรงเฉือน'],
+  back: ['배면 (주동+수압)', '坑外 (主动+水压)', 'နောက်ဘက် (Active+ရေဖိအား)', 'ด้านหลัง (เชิงรุก+น้ำ)'],
+  front: ['굴착측 지반반력', '坑内土体抗力', 'တူးဘက် မြေတုံ့ပြန်အား', 'แรงต้านดินด้านขุด'],
+  summary: ['검토 요약', '验算汇总', 'စစ်ဆေးမှု အနှစ်ချုပ်', 'สรุปผลการตรวจสอบ'],
+  overall: ['종합 판정', '总体判定', 'စုစုပေါင်း ဆုံးဖြတ်ချက်', 'ผลรวม'],
+  maxD: ['최대 수평변위', '最大水平位移', 'အများဆုံး ရွေ့လျားမှု', 'การเคลื่อนตัวสูงสุด'],
+  maxM: ['최대 휨모멘트', '最大弯矩', 'အများဆုံး ကွေးမိုမင့်', 'โมเมนต์ดัดสูงสุด'],
+  maxV: ['최대 전단력', '最大剪力', 'အများဆုံး ညှပ်အား', 'แรงเฉือนสูงสุด'],
+  maxN: ['최대 버팀보 축력', '最大支撑轴力', 'အများဆုံး ထောက်တန်းအား', 'แรงอัดค้ำยันสูงสุด'],
+  supTable: ['지보재 반력 비교 (kN/m)', '支撑反力比较 (kN/m)', 'ထောက်တန်း တုံ့ပြန်အား နှိုင်းယှဉ် (kN/m)', 'เปรียบเทียบแรงปฏิกิริยาค้ำยัน (kN/m)'],
+  ep: ['탄소성보법', '弹塑性法', 'Elasto-plastic', 'ยืดหยุ่น-พลาสติก'],
+  conv: ['관용법 (Peck)', '经验法 (Peck)', 'ရိုးရာနည်း (Peck)', 'วิธีดั้งเดิม (Peck)'],
+  design: ['설계값', '设计值', 'ဒီဇိုင်းတန်ဖိုး', 'ค่าออกแบบ'],
+  agent: ['검토 에이전트', '检查助手', 'စစ်ဆေးရေး အေးဂျင့်', 'ผู้ช่วยตรวจสอบ'],
+  agentNote: ['계산은 해석 엔진이 수행하고, 에이전트는 입력 이상과 N.G 원인, 개선안만 제시합니다.', '计算由分析引擎完成，助手只提示输入异常、N.G 原因与改进建议。', 'တွက်ချက်မှုကို engine က လုပ်ပြီး အေးဂျင့်က ထည့်သွင်းချက်အမှား၊ N.G အကြောင်းရင်းနှင့် အကြံပြုချက်များကိုသာ ပြသည်။', 'การคำนวณทำโดยเอนจิน ผู้ช่วยแสดงเฉพาะค่าผิดปกติ สาเหตุ N.G และข้อเสนอแนะ'],
+  allOk: ['모든 검토 항목이 만족합니다.', '所有验算项目均满足要求。', 'စစ်ဆေးချက်အားလုံး ကိုက်ညီသည်။', 'ผ่านทุกรายการตรวจสอบ'],
+  calc: ['계산서', '计算书', 'တွက်ချက်မှုစာရွက်', 'รายการคำนวณ'],
+  formula: ['적용식', '公式', 'ပုံသေနည်း', 'สูตร'],
+  subst: ['대입', '代入', 'အစားထိုး', 'แทนค่า'],
+  result: ['결과', '结果', 'ရလဒ်', 'ผลลัพธ์'],
+  limit: ['허용값', '容许值', 'ခွင့်ပြုတန်ဖိုး', 'ค่าที่ยอมให้'],
+  judge: ['판정', '判定', 'ဆုံးဖြတ်ချက်', 'ผล'],
+  ratio: ['사용률', '利用率', 'အသုံးချနှုန်း', 'อัตราการใช้'],
+  item: ['검토 항목', '验算项目', 'စစ်ဆေးချက်', 'รายการ'],
+  c_wallM: ['벽체 휨응력', '围护桩弯曲应力', 'နံရံ ကွေးဖိစီးမှု', 'หน่วยแรงดัดของกำแพง'],
+  c_wallV: ['벽체 전단응력', '围护桩剪应力', 'နံရံ ညှပ်ဖိစီးမှု', 'หน่วยแรงเฉือนของกำแพง'],
+  c_lag: ['토류판 휨응력', '挡土板弯曲应力', 'သစ်သားပြား ကွေးဖိစီးမှု', 'หน่วยแรงดัดแผ่นไม้กันดิน'],
+  c_waleM: ['띠장 휨응력', '围檩弯曲应力', 'Wale ကွေးဖိစီးမှု', 'หน่วยแรงดัดคานรัด'],
+  c_waleV: ['띠장 전단응력', '围檩剪应力', 'Wale ညှပ်ဖိစီးမှု', 'หน่วยแรงเฉือนคานรัด'],
+  c_strut: ['버팀보 조합응력 (축력+자중)', '支撑压弯组合 (轴力+自重)', 'ထောက်တန်း ပေါင်းစပ်ဖိစီးမှု', 'ค้ำยันรับแรงอัดร่วมแรงดัด'],
+  c_emb: ['근입장 (모멘트 평형)', '入土深度 (力矩平衡)', 'မြုပ်အနက် (မိုမင့်ညီမျှ)', 'ความลึกฝัง (สมดุลโมเมนต์)'],
+  c_boil: ['보일링', '管涌 (流土)', 'Boiling', 'บอยลิ่ง'],
+  c_heave: ['히빙', '基底隆起', 'Heaving', 'การยกตัวของก้นหลุม'],
+  c_disp: ['벽체 수평변위', '墙体水平位移', 'နံရံ ရွေ့လျားမှု', 'การเคลื่อนตัวของกำแพง'],
+  c_conv: ['해석 수렴', '计算收敛', 'တွက်ချက်မှု ပေါင်းစည်းခြင်း', 'การลู่เข้าของการวิเคราะห์'],
+  notConv: ['해석이 수렴하지 않았습니다. 근입부 수동파괴 가능성 — 벽체 길이 또는 지보재를 늘리십시오.', '计算未收敛，可能发生坑底被动破坏 — 请增加墙长或支撑。', 'တွက်ချက်မှု မပေါင်းစည်းပါ — နံရံအရှည် သို့မဟုတ် ထောက်တန်း တိုးပါ။', 'การวิเคราะห์ไม่ลู่เข้า อาจเกิดการวิบัติเชิงรับ — เพิ่มความยาวกำแพงหรือค้ำยัน'],
+  naBoil: ['지하수위가 굴착면 아래 — 검토 생략', '地下水位低于坑底 — 不需验算', 'မြေအောက်ရေသည် တူးမျက်နှာအောက် — မစစ်ဆေးပါ', 'ระดับน้ำต่ำกว่าก้นหลุม — ไม่ต้องตรวจสอบ'],
+  naHeave: ['굴착저면이 점성토가 아님 — 검토 생략', '坑底非黏性土 — 不需验算', 'တူးအောက်ခြေသည် ရွှံ့မြေမဟုတ် — မစစ်ဆေးပါ', 'ก้นหลุมไม่ใช่ดินเหนียว — ไม่ต้องตรวจสอบ'],
+  ok: ['O.K', '满足', 'O.K', 'ผ่าน'],
+  ng: ['N.G', '不满足', 'N.G', 'ไม่ผ่าน'],
+  warn: ['주의', '注意', 'သတိ', 'ระวัง'],
+  na: ['해당없음', '不适用', 'မသက်ဆိုင်', 'ไม่เกี่ยวข้อง'],
+  cover: ['흙막이 구조계산서', '基坑支护计算书', 'မြေထိန်းနံရံ တွက်ချက်မှုစာတမ်း', 'รายการคำนวณระบบกันดิน'],
+  cond: ['설계 조건', '设计条件', 'ဒီဇိုင်း အခြေအနေ', 'เงื่อนไขการออกแบบ'],
+  sample: ['예제 데이터 — 실제 현장 값으로 바꾸어 사용하십시오.', '示例数据 — 请替换为实际工程数据。', 'နမူနာဒေတာ — လုပ်ငန်းခွင် တန်ဖိုးများဖြင့် အစားထိုးပါ။', 'ข้อมูลตัวอย่าง — โปรดแทนด้วยค่าจริงของโครงการ'],
+  w_phi: ['{l}: 내부마찰각 {v}° — 일반 범위(0~45°)를 벗어납니다.', '{l}：内摩擦角 {v}° 超出常规范围 (0~45°)。', '{l}: φ = {v}° — ပုံမှန်အပိုင်းအခြား (0~45°) ပြင်ပ', '{l}: φ = {v}° อยู่นอกช่วงปกติ (0~45°)'],
+  w_gamma: ['{l}: 단위중량 확인 필요 (γt={a}, γsat={b} kN/m³).', '{l}：请核对重度 (γt={a}, γsat={b} kN/m³)。', '{l}: ယူနစ်အလေးချိန် စစ်ဆေးပါ (γt={a}, γsat={b})', '{l}: ตรวจสอบหน่วยน้ำหนัก (γt={a}, γsat={b})'],
+  w_kh: ['{l}: kh = {v} kN/m³ — 일반 범위를 벗어납니다. 단위를 확인하십시오.', '{l}：kh = {v} kN/m³ 超出常规范围，请核对单位。', '{l}: kh = {v} — ပုံမှန်အပိုင်းအခြား ပြင်ပ၊ ယူနစ် စစ်ဆေးပါ', '{l}: kh = {v} อยู่นอกช่วงปกติ ตรวจสอบหน่วย'],
+  w_len: ['벽체 길이가 굴착깊이보다 짧거나 같습니다.', '墙长不大于开挖深度。', 'နံရံအရှည်သည် တူးအနက်ထက် မရှည်ပါ။', 'ความยาวกำแพงไม่มากกว่าความลึกขุด'],
+  w_sup: ['{l}: 설치깊이가 최종 굴착깊이 이상이라 해석에서 제외됩니다.', '{l}：设置深度不小于最终开挖深度，计算中忽略。', '{l}: တပ်ဆင်အနက် ≥ တူးအနက် — ချန်လှပ်ထားသည်', '{l}: ความลึกติดตั้ง ≥ ความลึกขุด จึงไม่นำมาคำนวณ'],
+  w_sp: ['엄지말뚝 간격 {v} m — 통상 범위(1.0~2.5 m)를 확인하십시오.', '桩间距 {v} m，请核对常规范围 (1.0~2.5 m)。', 'တိုင်အကွာ {v} m — ပုံမှန် (1.0~2.5 m) စစ်ဆေးပါ', 'ระยะห่างเสาเข็ม {v} m ตรวจสอบช่วงปกติ (1.0~2.5 m)'],
+  s_wall: ['벽체 응력 초과 → 단면 상향 또는 간격 축소 (자동 최적화로 최소 단면 탐색 가능).', '围护桩应力超限 → 加大截面或减小间距（可用自动优化）。', 'နံရံဖိစီးမှု ကျော်လွန် → ဖြတ်ပိုင်းကြီးရန် သို့မဟုတ် အကွာလျှော့ရန်', 'หน่วยแรงกำแพงเกิน → เพิ่มหน้าตัดหรือลดระยะห่าง'],
+  s_lag: ['토류판 응력 초과 → 필요 두께 {v} mm 이상.', '挡土板应力超限 → 所需厚度 ≥ {v} mm。', 'သစ်သားပြား ဖိစီးမှုကျော် → လိုအပ်အထူ ≥ {v} mm', 'หน่วยแรงแผ่นไม้เกิน → ความหนาที่ต้องการ ≥ {v} mm'],
+  s_sup: ['{l}: 띠장/버팀보 응력 초과 → 단면 상향, 수평간격 축소 또는 단수 추가.', '{l}：围檩/支撑应力超限 → 加大截面、减小间距或增加道数。', '{l}: Wale/ထောက်တန်း ဖိစီးမှုကျော် → ဖြတ်ပိုင်းကြီးရန် သို့မဟုတ် အကွာလျှော့ရန်', '{l}: คานรัด/ค้ำยันเกิน → เพิ่มหน้าตัด ลดระยะห่าง หรือเพิ่มชั้น'],
+  s_emb: ['근입장 부족 → 벽체 길이 연장 (자동 최적화가 0.5 m 단위로 탐색).', '入土深度不足 → 加长墙体（自动优化按 0.5 m 搜索）。', 'မြုပ်အနက် မလုံလောက် → နံရံ ရှည်ရန်', 'ความลึกฝังไม่พอ → เพิ่มความยาวกำแพง'],
+  s_boil: ['보일링 위험 → 근입장 증가, 차수벽 또는 배수 계획 검토.', '管涌风险 → 增加入土深度、设止水帷幕或降水。', 'Boiling အန္တရာယ် → မြုပ်အနက်တိုး၊ ရေကာနံရံ သို့မဟုတ် ရေထုတ်', 'เสี่ยงบอยลิ่ง → เพิ่มความลึกฝัง ทำกำแพงกันน้ำ หรือลดระดับน้ำ'],
+  s_heave: ['히빙 위험 → 근입장 증가 또는 저면 지반개량 검토.', '隆起风险 → 增加入土深度或坑底加固。', 'Heaving အန္တရာယ် → မြုပ်အနက်တိုး သို့မဟုတ် မြေတိုးတက်စေရန်', 'เสี่ยงยกตัว → เพิ่มความลึกฝังหรือปรับปรุงดินก้นหลุม'],
+  s_disp: ['변위가 허용값 초과 → 지보 단수 추가, 선행하중 도입 또는 강성 높은 벽체 검토.', '位移超限 → 增加支撑道数、施加预加轴力或采用刚度更大的墙体。', 'ရွေ့လျားမှု ကျော်လွန် → ထောက်တန်းတိုး၊ ကြိုတင်ဝန် သို့မဟုတ် တောင့်တင်းသောနံရံ', 'การเคลื่อนตัวเกิน → เพิ่มค้ำยัน ใส่แรงอัดล่วงหน้า หรือใช้กำแพงที่แข็งกว่า'],
+  optDone: ['자동 최적화 결과', '自动优化结果', 'အလိုအလျောက် အကောင်းဆုံးရလဒ်', 'ผลการปรับขนาดอัตโนมัติ'],
+  optNone: ['변경할 항목이 없습니다.', '无需更改。', 'ပြောင်းရန် မရှိပါ။', 'ไม่มีรายการที่ต้องเปลี่ยน'],
+  optFail: ['DB 내 최대 단면으로도 만족하지 않는 항목이 있습니다 — 구조 형식 변경을 검토하십시오.', '数据库最大截面仍不满足 — 请考虑更换支护形式。', 'DB အကြီးဆုံးဖြတ်ပိုင်းဖြင့်လည်း မလုံလောက် — ပုံစံပြောင်းရန် စဉ်းစားပါ', 'หน้าตัดใหญ่สุดยังไม่ผ่าน — พิจารณาเปลี่ยนระบบ'],
+  undo: ['되돌리기', '撤销', 'ပြန်ပြင်ရန်', 'ย้อนกลับ'],
+  depthAx: ['깊이 (m)', '深度 (m)', 'အနက် (m)', 'ความลึก (m)'],
+  model: ['해석 가정: 배면 주동토압·정수압 하중, 굴착측 탄소성 지반스프링(정지토압~수동토압 한계), 버팀보는 설치 직전 단계 변위 기준 탄성스프링, 침투류 미고려.', '假定：坑外主动土压力与静水压力为荷载；坑内弹塑性土弹簧（静止~被动极限）；支撑按安装前一阶段位移起算的弹性弹簧；不考虑渗流。', 'ယူဆချက်: နောက်ဘက် Active မြေဖိအားနှင့် ရေဖိအား ဝန်၊ တူးဘက် elasto-plastic spring၊ ထောက်တန်း elastic spring၊ ရေစီးဆင်းမှု မထည့်ပါ။', 'สมมติฐาน: แรงดันดินเชิงรุกและแรงดันน้ำด้านหลังเป็นแรงกระทำ สปริงดินยืดหยุ่น-พลาสติกด้านขุด ค้ำยันเป็นสปริงยืดหยุ่น ไม่พิจารณาการไหลซึม'],
+  trNote: ['', '', 'ဘာသာပြန်ကို ဒေသခံ အင်ဂျင်နီယာ စစ်ဆေးရန် လိုအပ်သည်။', 'คำแปลควรได้รับการตรวจทานโดยวิศวกรท้องถิ่น'],
+  loaded: ['불러왔습니다', '已打开', 'ဖွင့်ပြီး', 'เปิดแล้ว'],
+  iter: ['반복', '迭代', 'ထပ်ခါ', 'รอบ']
+};
+
+</script>
+<script>
+/* ===== 계산 엔진 (단위: kN, m, kPa) — UI와 분리된 순수 함수 ===== */
+const Engine = (() => {
+  const GW = 9.81, ES = 2.05e8; // kN/m³, kPa
+  const rad = d => d * Math.PI / 180;
+
+  // 강재 DB (mm/cm 원본: A cm², I cm⁴, Z cm³, r cm, w kg/m)
+  const DB = {
+    'H-250x250x9x14':  { H:250, B:250, tw:9,  tf:14, A:92.18, I:10800, Z:867,  rx:10.8, ry:6.29, w:72.4, kind:'H' },
+    'H-300x200x9x14':  { H:300, B:200, tw:9,  tf:14, A:83.36, I:13300, Z:893,  rx:12.6, ry:4.77, w:65.4, kind:'H' },
+    'H-300x300x10x15': { H:300, B:300, tw:10, tf:15, A:119.8, I:20400, Z:1360, rx:13.1, ry:7.51, w:94.0, kind:'H' },
+    'H-350x350x12x19': { H:350, B:350, tw:12, tf:19, A:173.9, I:40300, Z:2300, rx:15.2, ry:8.84, w:137,  kind:'H' },
+    'H-400x400x13x21': { H:400, B:400, tw:13, tf:21, A:218.7, I:66600, Z:3330, rx:17.5, ry:10.1, w:172,  kind:'H' },
+    'SP-III (1m)':     { H:125, B:1000, tw:13, tf:13, A:191, I:16400, Z:1310, rx:9.27, ry:9.27, w:150, kind:'SP', Aw:191 },
+    'SP-IV (1m)':      { H:170, B:1000, tw:15.5, tf:15.5, A:242, I:38600, Z:2270, rx:12.6, ry:12.6, w:190, kind:'SP', Aw:242 }
+  };
+  const H_LIST = Object.keys(DB).filter(k => DB[k].kind === 'H');
+  const SP_LIST = Object.keys(DB).filter(k => DB[k].kind === 'SP');
+  function sec(code) {
+    const d = DB[code];
+    return { code, A: d.A * 1e-4, I: d.I * 1e-8, Z: d.Z * 1e-6, rx: d.rx * 1e-2, ry: d.ry * 1e-2,
+      w: d.w * 9.81 / 1000, B: d.B / 1000, H: d.H / 1000,
+      Aw: d.Aw ? d.Aw * 1e-4 : (d.H - 2 * d.tf) * d.tw * 1e-6 };
+  }
+
+  // ── 지반 ──
+  function soilTools(P) {
+    const tops = []; let acc = 0;
+    P.layers.forEach(l => { tops.push(acc); acc += +l.t; });
+    const layerAt = z => { for (let i = P.layers.length - 1; i >= 0; i--) if (z >= tops[i] - 1e-9) return P.layers[i]; return P.layers[0]; };
+    const bounds = tops.slice(1);
+    // z0~z 구간 유효연직응력 증분 (수위 zw 아래는 수중단위중량)
+    function effV(z0, z, zw) {
+      if (z <= z0) return 0;
+      const pts = [z0, z, ...bounds.filter(b => b > z0 && b < z)];
+      if (zw > z0 && zw < z) pts.push(zw);
+      pts.sort((a, b) => a - b);
+      let s = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const m = (pts[i] + pts[i + 1]) / 2, L = layerAt(m);
+        s += (m < zw ? +L.gt : +L.gs - GW) * (pts[i + 1] - pts[i]);
+      }
+      return s;
+    }
+    function totV(z0, z, zw) { // 전응력
+      return effV(z0, z, zw) + (z > zw ? GW * (z - Math.max(zw, z0)) : 0);
+    }
+    return { layerAt, effV, totV, tops };
+  }
+
+  function Ka(phi, method, delta) {
+    const f = rad(phi);
+    if (method === 'COULOMB') {
+      const d = rad(delta);
+      const k = Math.cos(f) ** 2 / (Math.cos(d) * (1 + Math.sqrt(Math.sin(f + d) * Math.sin(f) / Math.cos(d))) ** 2);
+      return k * Math.cos(d); // 수평성분
+    }
+    return Math.tan(Math.PI / 4 - f / 2) ** 2;
+  }
+  const Kp = phi => Math.tan(Math.PI / 4 + rad(phi) / 2) ** 2;
+  const K0 = phi => 1 - Math.sin(rad(phi));
+
+  // ── 밴드 행렬 풀이 (반대역폭 bw) ──
+  function solveBand(K, F, n, bw) {
+    for (let k = 0; k < n; k++) {
+      const pk = K[k][k];
+      if (!(Math.abs(pk) > 1e-12)) return null;
+      const iMax = Math.min(n - 1, k + bw);
+      for (let i = k + 1; i <= iMax; i++) {
+        const f = K[i][k] / pk; if (f === 0) continue;
+        for (let j = k; j <= Math.min(n - 1, k + bw); j++) K[i][j] -= f * K[k][j];
+        F[i] -= f * F[k];
+      }
+    }
+    const x = new Array(n).fill(0);
+    for (let i = n - 1; i >= 0; i--) {
+      let s = F[i];
+      for (let j = i + 1; j <= Math.min(n - 1, i + bw); j++) s -= K[i][j] * x[j];
+      x[i] = s / K[i][i];
+    }
+    return x;
+  }
+
+  // ── 단계 해석: 탄소성보법 ──
+  function prepare(P) {
+    const S = soilTools(P);
+    const wall = sec(P.wallSec);
+    const isH = P.wallType === 'H_PILE';
+    const s = isH ? +P.spacing : 1;
+    const EI = ES * wall.I / s;                       // kN·m²/m
+    const ratioBelow = isH ? Math.min(1, (+P.effN * wall.B) / s) : 1; // 굴착면 아래 유효폭 비
+    const L = +P.wallLen, n = Math.max(20, Math.ceil(L / +P.mesh));
+    const dz = L / n, z = Array.from({ length: n + 1 }, (_, i) => i * dz);
+    const zwB = P.water === '' || P.water == null ? Infinity : +P.water;
+    const q = +P.q;
+    // 배면 주동토압 (지표~벽체하단)
+    const pa = z.map(zi => {
+      const Ly = S.layerAt(zi + 1e-6), ka = Ka(+Ly.phi, P.epMethod, +Ly.phi / 3);
+      return Math.max(0, ka * (S.effV(0, zi, zwB) + q) - 2 * +Ly.c * Math.sqrt(ka));
+    });
+    const uB = z.map(zi => zi > zwB ? GW * (zi - zwB) : 0);
+    return { S, wall, isH, s, EI, ratioBelow, L, n, dz, z, zwB, q, pa, uB };
+  }
+
+  function frontAt(M, H, zi) { // 굴착측 지반 (z>H)
+    const zwF = M.zwB === Infinity ? Infinity : Math.max(H, M.zwB);
+    const Ly = M.S.layerAt(zi + 1e-6);
+    const sv = M.S.effV(H, zi, zwF);
+    const kp = Kp(+Ly.phi), ka = Ka(+Ly.phi, 'RANKINE'), k0 = K0(+Ly.phi);
+    return {
+      p0: k0 * sv, pp: kp * sv + 2 * +Ly.c * Math.sqrt(kp),
+      paf: Math.max(0, ka * sv - 2 * +Ly.c * Math.sqrt(ka)),
+      kh: +Ly.kh, u: zi > zwF ? GW * (zi - zwF) : 0
+    };
+  }
+
+  function runStage(P, M, H, active, prevU) {
+    const { n, dz, z, EI } = M, N = 2 * (n + 1);
+    // 절점 부담길이 및 굴착면 아래 부담길이
+    const trib = z.map((_, i) => (i === 0 || i === n) ? dz / 2 : dz);
+    const tribBelow = z.map(zi => Math.max(0, Math.min(zi + dz / 2, M.L) - Math.max(zi - dz / 2, H, 0)) * (zi <= M.L ? 1 : 0));
+    const fr = z.map(zi => zi > H - 1e-9 ? frontAt(M, H, zi) : null);
+    // 배면 하중 (굴착면 아래는 유효폭 비 적용)
+    const wAt = zi => zi > H ? M.ratioBelow : 1;
+    const Fback = z.map((zi, i) => (M.pa[i] + M.uB[i]) * trib[i] * wAt(zi));
+    const state = z.map(() => 'E');
+    const sup = active.map(a => ({ ...a, node: Math.min(n, Math.round(a.depth / dz)), on: true }));
+    let u = null, it = 0, converged = false;
+    for (it = 1; it <= +P.maxIt; it++) {
+      const K = Array.from({ length: N }, () => new Float64Array(N));
+      const F = new Float64Array(N);
+      const l = dz, c = EI / l ** 3;
+      const ke = [[12, 6 * l, -12, 6 * l], [6 * l, 4 * l * l, -6 * l, 2 * l * l], [-12, -6 * l, 12, -6 * l], [6 * l, 2 * l * l, -6 * l, 4 * l * l]];
+      for (let e = 0; e < n; e++) {
+        const d = [2 * e, 2 * e + 1, 2 * e + 2, 2 * e + 3];
+        for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) K[d[a]][d[b]] += c * ke[a][b];
+      }
+      for (let i = 0; i <= n; i++) {
+        F[2 * i] += Fback[i];
+        const f = fr[i]; if (!f || tribBelow[i] <= 0) continue;
+        const tb = tribBelow[i] * M.ratioBelow;
+        F[2 * i] -= f.u * tb; // 굴착측 수압
+        if (state[i] === 'E') { K[2 * i][2 * i] += f.kh * tb; F[2 * i] -= f.p0 * tb; }
+        else if (state[i] === 'P') F[2 * i] -= f.pp * tb;
+        else F[2 * i] -= f.paf * tb;
+      }
+      for (const sp of sup) {
+        if (!sp.on) continue;
+        const dof = 2 * sp.node;
+        K[dof][dof] += sp.k; F[dof] -= sp.P0 - sp.k * sp.u0;
+      }
+      const x = solveBand(K, Array.from(F), N, 4);
+      if (!x || x.some(v => !isFinite(v)) || Math.max(...x.filter((_, j) => j % 2 === 0).map(Math.abs)) > 5) { u = null; break; }
+      u = x;
+      let changed = false;
+      for (let i = 0; i <= n; i++) {
+        const f = fr[i]; if (!f || tribBelow[i] <= 0) continue;
+        const p = f.p0 + f.kh * u[2 * i];
+        const ns = p > f.pp ? 'P' : (p < f.paf ? 'A' : 'E');
+        if (ns !== state[i]) { state[i] = ns; changed = true; }
+      }
+      for (const sp of sup) {
+        const R = sp.P0 + sp.k * (u[2 * sp.node] - sp.u0);
+        const on = R > 0;
+        if (on !== sp.on) { sp.on = on; changed = true; }
+      }
+      if (!changed) { converged = true; break; }
+    }
+    if (!u) return { H, converged: false, failed: true, z };
+    // 단면력 (요소 단부력)
+    const Mo = new Array(n + 1).fill(0), V = new Array(n + 1).fill(0);
+    const l = dz, c = EI / l ** 3;
+    for (let e = 0; e < n; e++) {
+      const d = [u[2 * e], u[2 * e + 1], u[2 * e + 2], u[2 * e + 3]];
+      const f = [0, 0, 0, 0];
+      const ke = [[12, 6 * l, -12, 6 * l], [6 * l, 4 * l * l, -6 * l, 2 * l * l], [-12, -6 * l, 12, -6 * l], [6 * l, 2 * l * l, -6 * l, 4 * l * l]];
+      for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) f[a] += c * ke[a][b] * d[b];
+      Mo[e + 1] = f[3]; V[e] = f[0];
+      if (e === n - 1) V[n] = -f[2];
+    }
+    const disp = z.map((_, i) => u[2 * i]);
+    const front = z.map((zi, i) => {
+      const f = fr[i]; if (!f) return 0;
+      const p = state[i] === 'E' ? f.p0 + f.kh * disp[i] : (state[i] === 'P' ? f.pp : f.paf);
+      return Math.max(0, p) * M.ratioBelow;
+    });
+    const back = z.map((zi, i) => (M.pa[i] + M.uB[i]) * wAt(zi));
+    const frontW = z.map((zi, i) => fr[i] ? fr[i].u * M.ratioBelow : 0);
+    const forces = sup.map(sp => ({ id: sp.id, label: sp.label, R: sp.on ? sp.P0 + sp.k * (disp[sp.node] - sp.u0) : 0, node: sp.node }));
+    const ext = arr => { let k = 0; arr.forEach((v, i) => { if (Math.abs(v) > Math.abs(arr[k])) k = i; }); return { v: arr[k], z: z[k] }; };
+    return { H, converged, iterations: it, z, disp, M: Mo, V, back, front, frontW, state, forces,
+      maxD: ext(disp), maxM: ext(Mo), maxV: ext(V) };
+  }
+
+  function analyze(P) {
+    const M = prepare(P);
+    const sups = [...P.supports].map((s, i) => ({ ...s, id: 'S' + (i + 1), label: s.label || `${i + 1}단` }))
+      .sort((a, b) => a.depth - b.depth).filter(s => +s.depth < +P.H);
+    const supSec = sups.map(s => sec(s.sec));
+    sups.forEach((s, i) => { s.k = ES * supSec[i].A / (+s.len / 2) / +s.h; s.P0 = +s.pre / +s.h; });
+    // 굴착단계 자동 생성
+    const stages = [];
+    sups.forEach((s, i) => stages.push({ H: Math.min(+s.depth + +P.over, +P.H), act: i }));
+    stages.push({ H: +P.H, act: sups.length });
+    const res = []; let prev = null;
+    const installed = [];
+    for (let k = 0; k < stages.length; k++) {
+      const st = stages[k];
+      while (installed.length < st.act) {
+        const s = sups[installed.length];
+        const node = Math.min(M.n, Math.round(s.depth / M.dz));
+        installed.push({ ...s, u0: prev && prev.disp ? prev.disp[node] : 0 });
+      }
+      const r = runStage(P, M, st.H, installed.slice(), prev);
+      r.label = k === stages.length - 1 ? 'FINAL' : (k + 1);
+      r.supportsActive = installed.map(s => s.id);
+      res.push(r); prev = r;
+      if (r.failed) break;
+    }
+    return { M, sups, supSec, stages: res };
+  }
+
+  // ── 관용법 (Peck 경험토압, 분담폭) ──
+  function conventional(P, M, sups) {
+    const H = +P.H; if (!sups.length) return null;
+    let kaS = 0, gS = 0;
+    const steps = 100;
+    for (let i = 0; i < steps; i++) {
+      const zi = (i + 0.5) * H / steps, L = M.S.layerAt(zi);
+      kaS += Ka(+L.phi, 'RANKINE'); gS += zi < M.zwB ? +L.gt : +L.gs;
+    }
+    const ka = kaS / steps, g = gS / steps;
+    const p = 0.65 * ka * g * H + ka * M.q;
+    const d = sups.map(s => +s.depth);
+    const R = sups.map((s, i) => {
+      const top = i === 0 ? 0 : (d[i - 1] + d[i]) / 2;
+      const bot = i === sups.length - 1 ? H : (d[i] + d[i + 1]) / 2;
+      return { id: s.id, R: p * (bot - top), top, bot };
+    });
+    return { ka, g, p, R };
+  }
+
+  // ── 허용 압축응력 (설정값, MPa) ──
+  function fca(lam) {
+    if (lam <= 20) return 140;
+    if (lam <= 93) return 140 - 0.84 * (lam - 20);
+    return 1.2e6 / (6700 + lam * lam);
+  }
+
+  // ── 검토 (CalcRecord 생성) ──
+  function checks(P, A) {
+    const R = [], { M, sups, supSec } = A, inc = +P.inc;
+    const fba = +P.fb * inc, fva = +P.fv * inc;
+    const good = A.stages.filter(s => !s.failed);
+    const push = (o) => {
+      o.ratio = o.lim ? (o.rel === '<=' ? o.val / o.lim : o.lim / o.val) : null;
+      if (o.status == null) o.status = o.ratio == null ? 'NA' : (o.ratio <= 1 + 1e-9 ? 'OK' : (o.soft ? 'WARN' : 'NG'));
+      R.push(o);
+    };
+    if (good.length < A.stages.length || A.stages.some(s => !s.converged)) {
+      push({ id: 'conv', cat: 'c_conv', tex: '', sub: '', sym: '', val: 0, unit: '', status: 'NG', note: 'notConv' });
+    }
+    if (!good.length) return R;
+    const env = k => { let best = { v: 0 }; good.forEach(s => { if (Math.abs(s[k].v) >= Math.abs(best.v)) best = { ...s[k], st: s.label }; }); return best; };
+    const mM = env('maxM'), mV = env('maxV'), mD = env('maxD');
+    const w = M.wall, sp = M.s;
+    // 1 벽체 휨
+    const Mp = Math.abs(mM.v) * sp, sig = Mp / w.Z / 1000;
+    push({ id: 'wallM', cat: 'c_wallM', stage: mM.st, tex: '\\sigma_b = \\dfrac{M_{max}\\cdot s}{Z_x}',
+      sub: `\\sigma_b = \\dfrac{${f(Math.abs(mM.v), 1)}\\times${f(sp, 2)}}{${f(w.Z * 1e6, 0)}\\times10^{-6}}`,
+      sym: '\\sigma_b', val: sig, unit: 'MPa', lim: fba, limSym: 'f_{ba}', rel: '<=',
+      xf: `=${f(Math.abs(mM.v), 3)}*${sp}/(${w.Z.toExponential(4)})/1000` });
+    // 2 벽체 전단
+    const Vp = Math.abs(mV.v) * sp, tau = Vp / w.Aw / 1000;
+    push({ id: 'wallV', cat: 'c_wallV', stage: mV.st, tex: '\\tau = \\dfrac{V_{max}\\cdot s}{A_w}',
+      sub: `\\tau = \\dfrac{${f(Math.abs(mV.v), 1)}\\times${f(sp, 2)}}{${f(w.Aw * 1e4, 2)}\\times10^{-4}}`,
+      sym: '\\tau', val: tau, unit: 'MPa', lim: fva, limSym: 'f_{va}', rel: '<=' });
+    // 3 토류판
+    if (M.isH) {
+      const fin = good[good.length - 1]; let pm = 0;
+      fin.z.forEach((zi, i) => { if (zi <= fin.H) pm = Math.max(pm, M.pa[i]); });
+      const l = Math.max(0.1, sp - w.B), t = +P.lagT / 1000;
+      const Ml = pm * l * l / 8, sl = Ml / (t * t / 6) / 1000;
+      push({ id: 'lag', cat: 'c_lag', tex: '\\sigma = \\dfrac{p\\,l^2/8}{b\\,t^2/6}',
+        sub: `\\sigma = \\dfrac{${f(pm, 1)}\\times${f(l, 2)}^2/8}{1.0\\times${f(t, 3)}^2/6}`,
+        sym: '\\sigma', val: sl, unit: 'MPa', lim: +P.fwood, limSym: 'f_{wa}', rel: '<=',
+        extra: { reqT: Math.sqrt(6 * Ml / (+P.fwood * 1000)) * 1000 } });
+    }
+    // 4 지보재 (탄소성 vs 관용법)
+    const conv = conventional(P, M, sups);
+    sups.forEach((s, i) => {
+      let Rep = 0; good.forEach(st => { const fo = st.forces.find(x => x.id === s.id); if (fo) Rep = Math.max(Rep, fo.R); });
+      const Rcv = conv ? conv.R[i].R : 0;
+      const Rd = P.designR === 'MAX' ? Math.max(Rep, Rcv) : Rep;
+      s.Rep = Rep; s.Rcv = Rcv; s.Rd = Rd;
+      const ws = sec(s.wale), h = +s.h;
+      const Mw = Rd * h * h / 10, sw = Mw / ws.Z / 1000;
+      push({ id: 'waleM' + s.id, cat: 'c_waleM', target: s.label, tex: '\\sigma_b = \\dfrac{w\\,l^2/10}{Z_x}',
+        sub: `\\sigma_b = \\dfrac{${f(Rd, 1)}\\times${f(h, 2)}^2/10}{${f(ws.Z * 1e6, 0)}\\times10^{-6}}`,
+        sym: '\\sigma_b', val: sw, unit: 'MPa', lim: fba, limSym: 'f_{ba}', rel: '<=' });
+      const Vw = Rd * h / 2, tw = Vw / ws.Aw / 1000;
+      push({ id: 'waleV' + s.id, cat: 'c_waleV', target: s.label, tex: '\\tau = \\dfrac{w\\,l/2}{A_w}',
+        sub: `\\tau = \\dfrac{${f(Rd, 1)}\\times${f(h, 2)}/2}{${f(ws.Aw * 1e4, 2)}\\times10^{-4}}`,
+        sym: '\\tau', val: tw, unit: 'MPa', lim: fva, limSym: 'f_{va}', rel: '<=' });
+      const ss = supSec[i], N = Rd * h + +P.temp;
+      const lam = Math.max(+s.Lx / ss.rx, +s.Ly / ss.ry);
+      const fa = fca(lam) * inc, fc = N / ss.A / 1000;
+      const Msw = ss.w * (+s.Lx) ** 2 / 8, fbw = Msw / ss.Z / 1000;
+      const ratio = fc / fa + fbw / fba;
+      push({ id: 'strut' + s.id, cat: 'c_strut', target: s.label,
+        tex: '\\dfrac{f_c}{f_{ca}}+\\dfrac{f_b}{f_{ba}} \\le 1.0,\\quad f_c=\\dfrac{R\\,h+T}{A},\\ f_b=\\dfrac{w_s L_x^2/8}{Z}',
+        sub: `\\dfrac{${f(fc, 1)}}{${f(fa, 1)}}+\\dfrac{${f(fbw, 1)}}{${f(fba, 0)}}\\quad(N=${f(N, 0)}\\,\\text{kN},\\ \\lambda=${f(lam, 1)})`,
+        sym: '\\Sigma', val: ratio, unit: '', lim: 1, limSym: '1.0', rel: '<=',
+        extra: { N, lam, fa, fc, fbw } });
+    });
+    // 5 근입장 (최하단 지보점 또는 벽체 하단 기준 모멘트 평형)
+    const fin = good[good.length - 1];
+    if (fin.H === +P.H) {
+      const zr = sups.length ? +sups[sups.length - 1].depth : M.L;
+      let Ma = 0, Mr = 0;
+      fin.z.forEach((zi, i) => {
+        const t = (i === 0 || i === M.n) ? M.dz / 2 : M.dz;
+        const arm = sups.length ? zi - zr : M.L - zi;
+        if (sups.length && zi < zr) return;
+        Ma += fin.back[i] * t * arm;
+        if (zi > fin.H) { const fa = frontAt(M, fin.H, zi); Mr += (fa.pp + fa.u) * M.ratioBelow * t * arm; }
+      });
+      push({ id: 'emb', cat: 'c_emb', tex: 'F_s = \\dfrac{M_p}{M_a}',
+        sub: `F_s = \\dfrac{${f(Mr, 1)}}{${f(Ma, 1)}}`, sym: 'F_s', val: Mr / Ma, unit: '', lim: +P.sfEmb, limSym: 'F_{s,req}', rel: '>=',
+        extra: { D: M.L - fin.H, zr } });
+    }
+    // 6 보일링
+    const Hf = +P.H, D = M.L - Hf;
+    if (M.zwB < Hf) {
+      const Ly = M.S.layerAt(Hf + 1e-6), gs = +Ly.gs - GW, hw = Hf - M.zwB;
+      push({ id: 'boil', cat: 'c_boil', tex: "F_s = \\dfrac{2\\,\\gamma'\\,D}{\\gamma_w\\,h_w}",
+        sub: `F_s = \\dfrac{2\\times${f(gs, 2)}\\times${f(D, 2)}}{${GW}\\times${f(hw, 2)}}`, sym: 'F_s',
+        val: 2 * gs * D / (GW * hw), unit: '', lim: +P.sfBoil, limSym: 'F_{s,req}', rel: '>=' });
+    } else push({ id: 'boil', cat: 'c_boil', tex: '', sub: '', sym: '', val: 0, unit: '', status: 'NA', note: 'naBoil' });
+    // 7 히빙
+    const Lb = M.S.layerAt(Hf + 1e-6);
+    if (+Lb.c > 0 && +Lb.phi <= 10) {
+      const sv = M.S.totV(0, Hf, M.zwB) + M.q;
+      push({ id: 'heave', cat: 'c_heave', tex: 'F_s = \\dfrac{c\\,N_c}{\\gamma_t H + q},\\quad N_c = 5.7',
+        sub: `F_s = \\dfrac{${f(+Lb.c, 1)}\\times5.7}{${f(sv, 1)}}`, sym: 'F_s', val: +Lb.c * 5.7 / sv, unit: '',
+        lim: +P.sfHeave, limSym: 'F_{s,req}', rel: '>=' });
+    } else push({ id: 'heave', cat: 'c_heave', tex: '', sub: '', sym: '', val: 0, unit: '', status: 'NA', note: 'naHeave' });
+    // 8 변위
+    push({ id: 'disp', cat: 'c_disp', stage: mD.st, tex: '\\delta_{max} \\le \\delta_a', sub: `\\delta_{max} = ${f(Math.abs(mD.v) * 1000, 1)}\\ \\text{mm}`,
+      sym: '\\delta_{max}', val: Math.abs(mD.v) * 1000, unit: 'mm', lim: +P.allowDisp, limSym: '\\delta_a', rel: '<=', soft: true });
+    return { records: R, env: { mM, mV, mD }, conv };
+  }
+  const f = (v, d) => (+v).toFixed(d);
+
+  return { DB, H_LIST, SP_LIST, sec, analyze, checks, Ka, Kp, K0, fca, solveBand, ES };
+})();
+if (typeof module !== 'undefined') module.exports = Engine;
+
+</script>
+<script>
+{
+/* ===== 상태 ===== */
+const SAMPLE = () => ({
+  name: '○○ 신축공사', section: 'A-A', designer: '', date: new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10),
+  H: 10, q: 13, water: 3, over: 0.5,
+  layers: [
+    { n: '매립층', t: 3, gt: 18, gs: 19, c: 0, phi: 28, kh: 10000 },
+    { n: '풍화토', t: 6, gt: 19, gs: 20, c: 10, phi: 30, kh: 20000 },
+    { n: '풍화암', t: 10, gt: 20, gs: 21, c: 30, phi: 33, kh: 60000 }],
+  wallType: 'H_PILE', wallSec: 'H-300x300x10x15', spacing: 1.8, wallLen: 15, effN: 3, lagT: 80,
+  supports: [1.5, 4.5, 7.5].map((d, i) => ({ label: `${i + 1}단 버팀보`, depth: d, h: 3, len: 20, sec: 'H-300x300x10x15', wale: 'H-300x300x10x15', pre: 0, Lx: 10, Ly: 5 })),
+  epMethod: 'RANKINE', inc: 1.5, fb: 140, fv: 80, fwood: 13, sfEmb: 1.2, sfBoil: 1.5, sfHeave: 1.5, allowDisp: 30,
+  mesh: 0.1, maxIt: 60, designR: 'MAX', temp: 120
+});
+const KEY = 'sunexweb.project.v1', LKEY = 'sunexweb.lang';
+let P; try { P = JSON.parse(localStorage.getItem(KEY)) || SAMPLE(); } catch (e) { P = SAMPLE(); }
+let lang = 'ko'; try { lang = localStorage.getItem(LKEY) || 'ko'; } catch (e) {}
+let A = null, C = null, cur = -1, tab = 'gen', undoP = null, optLog = null;
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} };
+const t = (k, p) => { const a = T[k]; let s = a ? (a[LANGS.indexOf(lang)] ?? a[0]) : k; if (!s && a) s = a[0]; if (p) for (const x in p) s = s.split('{' + x + '}').join(p[x]); return s; };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fx = (v, d = 1) => (+v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const $ = id => document.getElementById(id);
+const SOIL = ['#e1d2b0', '#cdae7f', '#b48d60', '#9f8a6c', '#8c7356', '#c2b79a', '#a89577'];
+const tex = s => { try { return window.katex ? katex.renderToString(s, { throwOnError: false }) : '<code>' + esc(s) + '</code>'; } catch (e) { return '<code>' + esc(s) + '</code>'; } };
+const st = s => `<span class="badge b-${s}">${t({ OK: 'ok', NG: 'ng', WARN: 'warn', NA: 'na' }[s])}</span>`;
+
+/* ===== 입력 패널 ===== */
+const TABS = [['gen', 'tGen'], ['soil', 'tSoil'], ['wall', 'tWall'], ['sup', 'tSup'], ['set', 'tSet']];
+const fld = (k, unit, type = 'number', opts) => {
+  const v = P[k] ?? '';
+  const ctl = opts ? `<select data-k="${k}">${opts.map(([val, lab]) => `<option value="${esc(val)}"${String(v) === String(val) ? ' selected' : ''}>${esc(lab)}</option>`).join('')}</select>`
+    : `<input data-k="${k}" type="${type}" step="any" value="${esc(v)}"${type === 'number' ? ' inputmode="decimal"' : ''} style="${type === 'number' ? '' : 'text-align:left'}">`;
+  return `<div class="fld"><label>${t(k)}${unit ? `<span class="unit">(${unit})</span>` : ''}</label>${ctl}</div>`;
+};
+const mf = (arr, i, k, lab, unit, opts, type = 'number') => {
+  const v = P[arr][i][k] ?? '';
+  const ctl = opts ? `<select data-a="${arr}" data-i="${i}" data-f="${k}">${opts.map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+    : `<input data-a="${arr}" data-i="${i}" data-f="${k}" type="${type}" step="any" value="${esc(v)}" style="${type === 'number' ? '' : 'text-align:left'}">`;
+  return `<div><label>${lab}${unit ? ` (${unit})` : ''}</label>${ctl}</div>`;
+};
+function renderInputs() {
+  $('tabs').innerHTML = TABS.map(([id, k]) => `<button class="tab" role="tab" aria-selected="${tab === id}" data-tab="${id}">${t(k)}</button>`).join('');
+  const H = Engine.H_LIST, all = Engine.H_LIST;
+  const panes = {
+    gen: fld('name', '', 'text') + fld('section', '', 'text') + fld('designer', '', 'text') + fld('date', '', 'date') +
+      fld('H', 'm') + fld('q', 'kPa') + fld('water', 'GL- m') + fld('over', 'm') + `<p class="note">${t('sample')}</p>`,
+    soil: P.layers.map((L, i) => `<div class="blk"><h4><span><span class="sw" style="background:${SOIL[i % SOIL.length]}"></span>${t('layer')} ${i + 1}</span><button class="x" data-dl="${i}">${t('del')}</button></h4><div class="mini">
+      ${mf('layers', i, 'n', t('lname'), '', null, 'text')}${mf('layers', i, 't', t('thick'), 'm')}${mf('layers', i, 'gt', t('gt'), 'kN/m³')}${mf('layers', i, 'gs', t('gs'), 'kN/m³')}
+      ${mf('layers', i, 'c', t('c'), 'kPa')}${mf('layers', i, 'phi', t('phi'), '°')}${mf('layers', i, 'kh', t('kh'), 'kN/m³')}</div></div>`).join('') +
+      `<button class="btn" id="addL">+ ${t('add')}</button>`,
+    wall: fld('wallType', '', 'number', [['H_PILE', t('hpile')], ['SHEET_PILE', t('sheet')]]) +
+      fld('wallSec', '', 'number', (P.wallType === 'H_PILE' ? Engine.H_LIST : Engine.SP_LIST).map(c => [c, c])) +
+      fld('wallLen', 'm') + (P.wallType === 'H_PILE' ? fld('spacing', 'm') + fld('lagT', 'mm') + fld('effN', '') : ''),
+    sup: P.supports.map((S, i) => `<div class="blk"><h4><span>${esc(S.label || (i + 1))}</span><button class="x" data-ds="${i}">${t('del')}</button></h4><div class="mini">
+      ${mf('supports', i, 'label', t('supLabel'), '', null, 'text')}${mf('supports', i, 'depth', t('depth'), 'm')}${mf('supports', i, 'h', t('hsp'), 'm')}${mf('supports', i, 'len', t('len'), 'm')}
+      ${mf('supports', i, 'sec', t('strutSec'), '', all)}${mf('supports', i, 'wale', t('waleSec'), '', all)}${mf('supports', i, 'pre', t('pre'), 'kN')}
+      ${mf('supports', i, 'Lx', t('Lx'), 'm')}${mf('supports', i, 'Ly', t('Ly'), 'm')}</div></div>`).join('') +
+      `<button class="btn" id="addS">+ ${t('add')}</button>` + fld('temp', 'kN'),
+    set: fld('epMethod', '', 'number', [['RANKINE', 'Rankine'], ['COULOMB', 'Coulomb (δ = φ/3)']]) +
+      fld('designR', '', 'number', [['MAX', t('rMax')], ['EP', t('rEp')]]) +
+      fld('inc', '×') + fld('fb', 'MPa') + fld('fv', 'MPa') + fld('fwood', 'MPa') + fld('sfEmb', '') + fld('sfBoil', '') + fld('sfHeave', '') +
+      fld('allowDisp', 'mm') + fld('mesh', 'm') + fld('maxIt', '') + `<p class="note">${t('setNote')}</p>`
+  };
+  $('panes').innerHTML = TABS.map(([id]) => `<div class="pane${tab === id ? ' on' : ''}" role="tabpanel">${panes[id]}</div>`).join('');
+}
+
+/* ===== 계산 ===== */
+function run() {
+  try {
+    A = Engine.analyze(P); C = Engine.checks(P, A);
+  } catch (e) { console.error(e); A = null; C = null; }
+  if (cur >= (A ? A.stages.length : 0) || cur < 0) cur = A ? A.stages.length - 1 : 0;
+  renderAll();
+}
+function renderAll() {
+  document.documentElement.lang = lang;
+  document.title = t('title');
+  document.querySelectorAll('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
+  $('trnote').textContent = t('trNote');
+  if (!A) return;
+  renderStages(); draw(); renderSummary(); renderAgent(); renderRecs(); renderCond();
+}
+function stageName(s) { return s.label === 'FINAL' ? `${t('final')} (GL-${fx(s.H, 1)} m)` : `${s.label}${lang === 'ko' ? '단계' : ''} (GL-${fx(s.H, 1)} m)`; }
+function renderStages() {
+  $('stg').innerHTML = A.stages.map((s, i) => `<button aria-pressed="${i === cur}" data-st="${i}">${esc(s.label === 'FINAL' ? t('final') : s.label)}</button>`).join('');
+  $('stgName').textContent = stageName(A.stages[cur]);
+}
+
+/* ===== 도해 ===== */
+const svg = $('svg');
+function draw() {
+  const s = A.stages[cur], M = A.M; if (!s || s.failed) { svg.innerHTML = `<text x="20" y="40" fill="currentColor">${esc(t('notConv'))}</text>`; return; }
+  const W = svg.clientWidth || 1000, Hh = svg.clientHeight || 560;
+  svg.setAttribute('viewBox', `0 0 ${W} ${Hh}`);
+  const top = 52, bot = Hh - 22, zMax = M.L + 0.5, Y = z => top + (z / zMax) * (bot - top);
+  const secW = Math.max(300, W * 0.32), gap = 14, pw = (W - secW - gap * 5) / 4;
+  const css = getComputedStyle(document.documentElement);
+  const C_ = n => css.getPropertyValue(n).trim();
+  let o = '';
+  // ── 단면도 ──
+  const x0 = 46, x1 = secW, wx = x0 + (x1 - x0) * 0.42;
+  o += `<text x="${x0}" y="18" font-size="13" font-weight="700" fill="${C_('--ink')}">${esc(t('secView'))}</text>`;
+  let acc = 0;
+  P.layers.forEach((L, i) => {
+    const za = acc, zb = Math.min(acc + +L.t, zMax); acc += +L.t; if (za >= zMax) return;
+    const col = SOIL[i % SOIL.length];
+    o += `<rect x="${x0}" y="${Y(za)}" width="${wx - x0}" height="${Y(zb) - Y(za)}" fill="${col}"/>`;
+    const fa = Math.max(za, s.H); if (zb > fa) o += `<rect x="${wx}" y="${Y(fa)}" width="${x1 - wx}" height="${Y(zb) - Y(fa)}" fill="${col}"/>`;
+    o += `<text x="${x0 + 6}" y="${(Y(za) + Y(zb)) / 2 + 4}" font-size="11.5" fill="#2b2118">${esc(L.n || t('layer') + ' ' + (i + 1))}</text>`;
+    o += `<text x="${x0 + 6}" y="${(Y(za) + Y(zb)) / 2 + 18}" font-size="10.5" fill="#4a3b2c">c=${L.c} φ=${L.phi}°</text>`;
+  });
+  // 굴착부
+  o += `<rect x="${wx}" y="${Y(0)}" width="${x1 - wx}" height="${Y(s.H) - Y(0)}" fill="${C_('--soft')}"/>`;
+  o += `<line x1="${wx}" y1="${Y(s.H)}" x2="${x1}" y2="${Y(s.H)}" stroke="${C_('--ink')}" stroke-width="1.2"/>`;
+  // 지하수위
+  if (M.zwB !== Infinity) {
+    const yw = Y(M.zwB);
+    o += `<line x1="${x0}" y1="${yw}" x2="${wx}" y2="${yw}" stroke="${C_('--water')}" stroke-dasharray="6 4" stroke-width="1.5"/><path d="M${x0 + 70},${yw - 9}h12l-6,8z" fill="${C_('--water')}"/>`;
+    const yf = Y(Math.max(M.zwB, s.H)); o += `<line x1="${wx}" y1="${yf}" x2="${x1}" y2="${yf}" stroke="${C_('--water')}" stroke-dasharray="6 4" stroke-width="1.5"/>`;
+  }
+  // 상재하중
+  for (let x = x0 + 8; x < wx - 4; x += 16) o += `<path d="M${x},${top - 14}v10m-3,-4l3,4l3,-4" stroke="${C_('--acc')}" fill="none" stroke-width="1.2"/>`;
+  o += `<text x="${wx - 4}" y="${top - 19}" text-anchor="end" font-size="11" fill="${C_('--acc')}">q=${P.q} kPa</text>`;
+  // 벽체
+  o += `<rect x="${wx - 3}" y="${Y(0)}" width="6" height="${Y(M.L) - Y(0)}" fill="${C_('--steel')}"/>`;
+  // 지보재
+  A.sups.forEach(sp => {
+    const act = s.supportsActive.includes(sp.id), y = Y(+sp.depth), fo = s.forces.find(f => f.id === sp.id);
+    o += `<rect x="${wx + 3}" y="${y - 3}" width="${x1 - wx - 3}" height="6" fill="${act ? C_('--acc') : 'none'}" stroke="${C_('--acc')}" stroke-dasharray="${act ? '' : '4 3'}"/>`;
+    if (act && fo) o += `<text x="${x1 - 4}" y="${y - 7}" font-size="11" text-anchor="end" fill="${C_('--ink')}">${fx(fo.R, 1)} kN/m</text>`;
+  });
+  // 치수
+  const dx = x1 - 14;
+  o += `<path d="M${dx},${Y(0)}V${Y(s.H)}" stroke="${C_('--mute')}"/><text x="${dx - 4}" y="${Y(s.H) - 6}" font-size="11" text-anchor="end" fill="${C_('--mute')}">H=${fx(s.H, 1)}</text>`;
+  // 깊이축
+  for (let z = 0; z <= M.L + 1e-6; z += 1) { const y = Y(z); o += `<line x1="${x0 - 5}" y1="${y}" x2="${x0}" y2="${y}" stroke="${C_('--mute')}"/>` + (z % 2 === 0 ? `<text x="${x0 - 8}" y="${y + 4}" font-size="11" text-anchor="end" fill="${C_('--mute')}">${z}</text>` : ''); }
+  o += `<text x="12" y="${(top + bot) / 2}" font-size="11" fill="${C_('--mute')}" transform="rotate(-90 12 ${(top + bot) / 2})" text-anchor="middle">${esc(t('depthAx'))}</text>`;
+  // ── 결과도 ──
+  const env = k => { let m = 0; A.stages.forEach(q => { if (!q.failed) q[k].forEach(v => m = Math.max(m, Math.abs(v))); }); return m || 1; };
+  const panels = [
+    { k: 'pres', unit: 'kPa', series: [[s.back, C_('--acc')], [s.front.map((v, i) => v + s.frontW[i]), C_('--ok')]], one: true, max: Math.max(...s.back, ...s.front.map((v, i) => v + s.frontW[i]), 1) },
+    { k: 'disp', unit: 'mm', series: [[s.disp.map(v => v * 1000), C_('--steel')]], max: env('disp') * 1000, ext: s.maxD, sc: 1000 },
+    { k: 'moment', unit: 'kN·m/m', series: [[s.M, C_('--ng')]], max: env('M'), ext: s.maxM },
+    { k: 'shear', unit: 'kN/m', series: [[s.V, C_('--water')]], max: env('V'), ext: s.maxV }
+  ];
+  panels.forEach((pn, j) => {
+    const px = secW + gap * (j + 1) + pw * j, cx = pn.one ? px + 8 : px + pw / 2, half = pn.one ? pw - 16 : pw / 2 - 8;
+    const X = v => cx + (v / pn.max) * half;
+    o += `<rect x="${px}" y="${top}" width="${pw}" height="${bot - top}" fill="${C_('--soft')}" rx="4"/>`;
+    o += `<text x="${px}" y="18" font-size="13" font-weight="700" fill="${C_('--ink')}">${esc(t(pn.k))}<tspan font-weight="400" font-size="11" fill="${C_('--mute')}"> ${pn.unit}</tspan></text>`;
+    o += `<line x1="${cx}" y1="${top}" x2="${cx}" y2="${bot}" stroke="${C_('--mute')}" stroke-width="0.8"/>`;
+    o += `<line x1="${px}" y1="${Y(s.H)}" x2="${px + pw}" y2="${Y(s.H)}" stroke="${C_('--mute')}" stroke-dasharray="3 3"/>`;
+    A.sups.forEach(sp => { if (s.supportsActive.includes(sp.id)) o += `<line x1="${px}" y1="${Y(+sp.depth)}" x2="${px + 6}" y2="${Y(+sp.depth)}" stroke="${C_('--acc')}" stroke-width="2"/>`; });
+    pn.series.forEach(([arr, col]) => {
+      const pts = s.z.map((z, i) => `${X(arr[i]).toFixed(1)},${Y(z).toFixed(1)}`).join(' ');
+      o += `<polygon points="${cx},${Y(0)} ${pts} ${cx},${Y(M.L)}" fill="${col}" fill-opacity="0.14"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.8"/>`;
+    });
+    o += `<text x="${pn.one ? px + pw - 4 : px + pw - 4}" y="${bot + 15}" font-size="10.5" text-anchor="end" fill="${C_('--mute')}">${fx(pn.max, 0)}</text>`;
+    if (!pn.one) o += `<text x="${px + 4}" y="${bot + 15}" font-size="10.5" fill="${C_('--mute')}">−${fx(pn.max, 0)}</text>`;
+    if (pn.ext) {
+      const v = pn.ext.v * (pn.sc || 1), y = Y(pn.ext.z), xx = X(v);
+      const right = xx > cx; o += `<circle cx="${xx}" cy="${y}" r="3.5" fill="${pn.series[0][1]}"/>`;
+      const lx = right ? Math.min(xx + 6, px + pw - 2) : Math.max(xx - 6, px + 2);
+      o += `<text x="${lx}" y="${y - 7}" font-size="11.5" font-weight="700" text-anchor="${right ? 'end' : 'start'}" fill="${C_('--ink')}">${fx(v, 1)}</text><text x="${lx}" y="${y + 16}" font-size="10" text-anchor="${right ? 'end' : 'start'}" fill="${C_('--mute')}">z=${fx(pn.ext.z, 1)} m</text>`;
+    }
+  });
+  svg.innerHTML = o;
+  $('legend').innerHTML = `<span><i style="background:var(--acc)"></i>${esc(t('back'))}</span><span><i style="background:var(--ok)"></i>${esc(t('front'))}</span><span><i style="background:var(--water);height:0;border-top:2px dashed var(--water)"></i>GWL</span><span>${esc(t('iter'))}: ${s.iterations}</span>`;
+}
+const ro = new ResizeObserver(() => A && draw()); ro.observe($('fig'));
+
+/* ===== 요약 ===== */
+function overallStatus() { const r = C.records; return r.some(x => x.status === 'NG') ? 'NG' : r.some(x => x.status === 'WARN') ? 'WARN' : 'OK'; }
+function renderSummary() {
+  const os = overallStatus(), e = C.env;
+  $('overall').innerHTML = st(os);
+  const maxN = Math.max(0, ...C.records.filter(r => r.extra && r.extra.N).map(r => r.extra.N));
+  const kp = [[t('overall'), `<span class="big-${os}">${t(os === 'OK' ? 'ok' : os === 'NG' ? 'ng' : 'warn')}</span>`, `${C.records.filter(r => r.status === 'NG').length} N.G`],
+    [t('maxD'), `${fx(Math.abs(e.mD.v) * 1000, 1)}<small>mm</small>`, `z = ${fx(e.mD.z, 1)} m`],
+    [t('maxM'), `${fx(Math.abs(e.mM.v), 1)}<small>kN·m/m</small>`, `z = ${fx(e.mM.z, 1)} m`],
+    [t('maxV'), `${fx(Math.abs(e.mV.v), 1)}<small>kN/m</small>`, `z = ${fx(e.mV.z, 1)} m`],
+    [t('maxN'), `${fx(maxN, 0)}<small>kN</small>`, '']];
+  $('kpis').innerHTML = kp.map(([l, v, s2]) => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${esc(s2)}</div></div>`).join('');
+  $('chkTbl').innerHTML = `<thead><tr><th>${t('item')}</th><th class="n">${t('result')}</th><th class="n">${t('limit')}</th><th>${t('ratio')}</th><th>${t('judge')}</th></tr></thead><tbody>` +
+    C.records.map(r => {
+      const pct = r.ratio == null ? 0 : Math.min(1, r.ratio), col = r.status === 'NG' ? 'var(--ng)' : r.status === 'WARN' ? 'var(--warn)' : 'var(--ok)';
+      return `<tr data-rec="${r.id}"><td>${esc(t(r.cat))}${r.target ? ` <span style="color:var(--mute)">· ${esc(r.target)}</span>` : ''}</td>
+      <td class="n">${r.status === 'NA' || r.note === 'notConv' ? '—' : fx(r.val, r.unit === '' ? 2 : 1) + ' ' + r.unit}</td>
+      <td class="n">${r.lim != null ? (r.rel === '>=' ? '≥ ' : '≤ ') + fx(r.lim, r.unit === '' ? 2 : 1) : '—'}</td>
+      <td>${r.ratio != null ? `<span class="bar"><b style="width:${pct * 100}%;background:${col}"></b></span>${fx(r.ratio * 100, 0)}%` : ''}</td><td>${st(r.status)}</td></tr>`;
+    }).join('') + '</tbody>';
+  $('supTbl').innerHTML = A.sups.length ? `<thead><tr><th>${t('supLabel')}</th><th class="n">${t('depth')}</th><th class="n">${t('ep')}</th><th class="n">${t('conv')}</th><th class="n">${t('design')}</th></tr></thead><tbody>` +
+    A.sups.map(s => `<tr><td>${esc(s.label)}</td><td class="n">${fx(s.depth, 1)} m</td><td class="n">${fx(s.Rep || 0, 1)}</td><td class="n">${fx(s.Rcv || 0, 1)}</td><td class="n"><b>${fx(s.Rd || 0, 1)}</b></td></tr>`).join('') + '</tbody>' : `<tbody><tr><td>—</td></tr></tbody>`;
+}
+
+/* ===== 검토 에이전트 (결정론적 규칙 + 자동 최적화) ===== */
+function warnings() {
+  const w = [];
+  P.layers.forEach((L, i) => {
+    const l = L.n || t('layer') + ' ' + (i + 1);
+    if (+L.phi < 0 || +L.phi > 45) w.push(t('w_phi', { l, v: L.phi }));
+    if (+L.gt < 12 || +L.gt > 24 || +L.gs < +L.gt) w.push(t('w_gamma', { l, a: L.gt, b: L.gs }));
+    if (+L.kh < 1000 || +L.kh > 300000) w.push(t('w_kh', { l, v: L.kh }));
+  });
+  if (+P.wallLen <= +P.H) w.push(t('w_len'));
+  P.supports.forEach(s => { if (+s.depth >= +P.H) w.push(t('w_sup', { l: s.label })); });
+  if (P.wallType === 'H_PILE' && (+P.spacing < 1 || +P.spacing > 2.5)) w.push(t('w_sp', { v: P.spacing }));
+  return w;
+}
+function suggestions() {
+  const s = [], ng = id => C.records.some(r => r.id.startsWith(id) && (r.status === 'NG' || r.status === 'WARN'));
+  if (ng('conv')) s.push(t('notConv'));
+  if (ng('wallM') || ng('wallV')) s.push(t('s_wall'));
+  const lag = C.records.find(r => r.id === 'lag'); if (lag && lag.status === 'NG') s.push(t('s_lag', { v: Math.ceil(lag.extra.reqT / 10) * 10 }));
+  A.sups.forEach(sp => { if (C.records.some(r => r.target === sp.label && r.status === 'NG')) s.push(t('s_sup', { l: sp.label })); });
+  if (ng('emb')) s.push(t('s_emb'));
+  if (ng('boil')) s.push(t('s_boil'));
+  if (ng('heave')) s.push(t('s_heave'));
+  if (ng('disp')) s.push(t('s_disp'));
+  return s;
+}
+function renderAgent() {
+  const w = warnings(), s = suggestions();
+  let h = `<p class="note" style="margin-top:0">${esc(t('agentNote'))}</p>`;
+  if (w.length) h += `<ul>${w.map(x => `<li class="w">⚠ ${esc(x)}</li>`).join('')}</ul>`;
+  h += s.length ? `<ul>${s.map(x => `<li class="e">${esc(x)}</li>`).join('')}</ul>` : `<p style="color:var(--ok);font-weight:700;margin:6px 0">${esc(t('allOk'))}</p>`;
+  if (optLog) h += `<div class="opt"><b>${esc(t('optDone'))}</b><ul>${optLog.length ? optLog.map(x => `<li>${esc(x)}</li>`).join('') : `<li>${esc(t('optNone'))}</li>`}</ul>${undoP ? `<button class="btn" id="bUndo">${t('undo')}</button>` : ''}</div>`;
+  $('agent').innerHTML = h;
+}
+function evalP(Q) { const a = Engine.analyze(Q), c = Engine.checks(Q, a); return { a, c, bad: pre => c.records.some(r => r.id.startsWith(pre) && r.status === 'NG') }; }
+function optimize() {
+  undoP = JSON.parse(JSON.stringify(P)); const Q = JSON.parse(JSON.stringify(P)), log = []; let fail = false;
+  // 1 토류판
+  let r = evalP(Q); const lag = r.c.records.find(x => x.id === 'lag');
+  if (lag && lag.status === 'NG') { const nt = Math.ceil(lag.extra.reqT / 10) * 10; log.push(`${t('lagT')}: ${Q.lagT} → ${nt} mm`); Q.lagT = nt; }
+  // 2 근입장 / 수렴
+  const L0 = +Q.wallLen;
+  for (let k = 0; k < 20 && (r = evalP(Q), r.bad('emb') || r.bad('conv') || r.bad('boil')); k++) Q.wallLen = +(+Q.wallLen + 0.5).toFixed(1);
+  if (+Q.wallLen !== L0) log.push(`${t('wallLen')}: ${L0} → ${Q.wallLen} m`);
+  // 3 벽체 단면 (Z 오름차순)
+  const list = Q.wallType === 'H_PILE' ? Engine.H_LIST : Engine.SP_LIST, w0 = Q.wallSec;
+  r = evalP(Q);
+  if (r.bad('wallM') || r.bad('wallV')) { let i = list.indexOf(Q.wallSec); while (i < list.length - 1 && (r.bad('wallM') || r.bad('wallV'))) { Q.wallSec = list[++i]; r = evalP(Q); } if (r.bad('wallM') || r.bad('wallV')) fail = true; }
+  if (Q.wallSec !== w0) log.push(`${t('wallSec')}: ${w0} → ${Q.wallSec}`);
+  // 4 띠장·버팀보
+  Q.supports.forEach(sp => {
+    const s0 = sp.sec, w1 = sp.wale, lab = sp.label;
+    const badS = () => r.c.records.some(x => x.target === lab && x.id.startsWith('strut') && x.status === 'NG');
+    const badW = () => r.c.records.some(x => x.target === lab && x.id.startsWith('wale') && x.status === 'NG');
+    let i = Engine.H_LIST.indexOf(sp.wale); while (badW() && i < Engine.H_LIST.length - 1) { sp.wale = Engine.H_LIST[++i]; r = evalP(Q); }
+    i = Engine.H_LIST.indexOf(sp.sec); while (badS() && i < Engine.H_LIST.length - 1) { sp.sec = Engine.H_LIST[++i]; r = evalP(Q); }
+    if (badS() || badW()) fail = true;
+    if (sp.wale !== w1) log.push(`${lab} ${t('waleSec')}: ${w1} → ${sp.wale}`);
+    if (sp.sec !== s0) log.push(`${lab} ${t('strutSec')}: ${s0} → ${sp.sec}`);
+  });
+  if (fail) log.push(t('optFail'));
+  P = Q; optLog = log; if (!log.length) undoP = null; persist(); renderInputs(); run();
+}
+
+/* ===== 계산서 ===== */
+function renderRecs() {
+  $('recs').innerHTML = C.records.map(r => {
+    if (r.status === 'NA' || r.note) return `<div class="rec" id="rec-${r.id}"><h3>${esc(t(r.cat))} ${st(r.status)}</h3><div class="note" style="margin:0">${esc(t(r.note || 'na'))}</div></div>`;
+    const lim = r.lim != null ? `${tex(r.limSym)} = ${fx(r.lim, r.unit === '' ? 2 : 1)} ${esc(r.unit)}` : '—';
+    const cmp = r.lim != null ? `${tex(r.sym)} = ${fx(r.val, r.unit === '' ? 3 : 2)} ${r.rel === '<=' ? '≤' : '≥'} ${fx(r.lim, r.unit === '' ? 2 : 1)} → ${st(r.status)} <span style="color:var(--mute)">(${t('ratio')} ${fx(r.ratio * 100, 1)}%)</span>` : '';
+    let ext = '';
+    if (r.extra && r.extra.lam != null) ext = `<span>λ, f<sub>ca</sub></span><span class="k">${tex(`\\lambda = \\max(L_x/r_x,\\,L_y/r_y) = ${fx(r.extra.lam, 1)},\\quad f_{ca} = ${fx(r.extra.fa, 1)}\\ \\text{MPa}`)}</span>`;
+    if (r.extra && r.extra.reqT != null) ext = `<span>t<sub>req</sub></span><span class="k">${tex(`t_{req} = \\sqrt{6M/f_{wa}} = ${fx(r.extra.reqT, 1)}\\ \\text{mm}`)}</span>`;
+    if (r.extra && r.extra.D != null) ext = `<span>D</span><span class="k">${tex(`D = L - H = ${fx(r.extra.D, 2)}\\ \\text{m}`)}</span>`;
+    return `<div class="rec" id="rec-${r.id}"><h3>${esc(t(r.cat))}${r.target ? `<span class="tg">${esc(r.target)}</span>` : ''}${r.stage ? `<span class="tg">${esc(t('stage'))} ${esc(r.stage === 'FINAL' ? t('final') : r.stage)}</span>` : ''}</h3>
+      <div class="rg"><span>${t('formula')}</span><span class="k">${tex(r.tex)}</span><span>${t('subst')}</span><span class="k">${tex(r.sub)}</span>${ext}
+      <span>${t('result')}</span><span class="k">${tex(r.sym)} = <b>${fx(r.val, r.unit === '' ? 3 : 2)} ${esc(r.unit)}</b></span>
+      <span>${t('limit')}</span><span>${lim}</span><span>${t('judge')}</span><span>${cmp}</span></div></div>`;
+  }).join('');
+}
+function renderCond() {
+  const row = (k, v) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
+  $('cond').innerHTML = `<div class="prt-cover"><h1 style="margin:0 0 4px;font-size:26px">${esc(t('cover'))}</h1><div style="font-size:15px;color:var(--mute)">${esc(P.name)} · ${esc(P.section)} · ${esc(P.date)}${P.designer ? ' · ' + esc(P.designer) : ''}</div>
+  <h2 style="font-size:16px;margin:16px 0 6px">${esc(t('cond'))}</h2>
+  <table class="cond">${row(t('H'), P.H + ' m')}${row(t('q'), P.q + ' kPa')}${row(t('water'), P.water === '' ? '—' : 'GL-' + P.water + ' m')}${row(t('wallType'), P.wallType === 'H_PILE' ? t('hpile') : t('sheet'))}${row(t('wallSec'), P.wallSec + (P.wallType === 'H_PILE' ? ` @ ${P.spacing} m` : ''))}${row(t('wallLen'), P.wallLen + ' m')}${row(t('epMethod'), P.epMethod)}${row(t('inc'), P.inc)}</table>
+  <table class="cond" style="margin-top:8px"><tr><th>${t('layer')}</th><th class="n">${t('thick')}</th><th class="n">γt</th><th class="n">γsat</th><th class="n">c</th><th class="n">φ</th><th class="n">kh</th></tr>
+  ${P.layers.map(L => `<tr><td>${esc(L.n)}</td><td class="n">${L.t}</td><td class="n">${L.gt}</td><td class="n">${L.gs}</td><td class="n">${L.c}</td><td class="n">${L.phi}</td><td class="n">${L.kh}</td></tr>`).join('')}</table>
+  <table class="cond" style="margin-top:8px"><tr><th>${t('supLabel')}</th><th class="n">${t('depth')}</th><th class="n">${t('hsp')}</th><th>${t('strutSec')}</th><th>${t('waleSec')}</th></tr>
+  ${P.supports.map(s => `<tr><td>${esc(s.label)}</td><td class="n">${s.depth}</td><td class="n">${s.h}</td><td>${esc(s.sec)}</td><td>${esc(s.wale)}</td></tr>`).join('')}</table>
+  <p class="note">${esc(t('model'))}</p></div>`;
+}
+
+/* ===== 저장 ===== */
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+const fname = ext => `${(P.name || 'project').replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'project'}_${P.section || ''}.${ext}`.replace(/ /g, '_');
+function exportXlsx() {
+  if (!window.XLSX) return;
+  const wb = XLSX.utils.book_new();
+  const sum = [[t('cover')], [t('name'), P.name], [t('section'), P.section], [t('date'), P.date], [t('overall'), t(overallStatus() === 'OK' ? 'ok' : overallStatus() === 'NG' ? 'ng' : 'warn')], [],
+    [t('maxD') + ' (mm)', +(Math.abs(C.env.mD.v) * 1000).toFixed(2)], [t('maxM') + ' (kN·m/m)', +Math.abs(C.env.mM.v).toFixed(2)], [t('maxV') + ' (kN/m)', +Math.abs(C.env.mV.v).toFixed(2)]];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sum), 'Summary');
+  const inp = [[t('H'), +P.H, 'm'], [t('q'), +P.q, 'kPa'], [t('water'), P.water, 'm'], [t('wallSec'), P.wallSec], [t('spacing'), +P.spacing, 'm'], [t('wallLen'), +P.wallLen, 'm'], [],
+    [t('lname'), t('thick'), 'γt', 'γsat', 'c', 'φ', 'kh'], ...P.layers.map(L => [L.n, +L.t, +L.gt, +L.gs, +L.c, +L.phi, +L.kh]), [],
+    [t('supLabel'), t('depth'), t('hsp'), t('strutSec'), t('waleSec'), t('pre'), t('ep'), t('conv'), t('design')],
+    ...A.sups.map(s => [s.label, +s.depth, +s.h, s.sec, s.wale, +s.pre, +(s.Rep || 0).toFixed(2), +(s.Rcv || 0).toFixed(2), +(s.Rd || 0).toFixed(2)])];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(inp), 'Input');
+  const ck = [[t('item'), t('formula'), t('result'), t('limit'), 'unit', t('ratio'), t('judge')]];
+  C.records.forEach(r => ck.push([t(r.cat) + (r.target ? ' · ' + r.target : ''), r.tex, r.status === 'NA' ? '' : +r.val.toFixed(4), r.lim ?? '', r.unit, '', t({ OK: 'ok', NG: 'ng', WARN: 'warn', NA: 'na' }[r.status])]));
+  const ws = XLSX.utils.aoa_to_sheet(ck);
+  C.records.forEach((r, i) => { if (r.lim != null && r.status !== 'NA') { const rr = i + 2; ws['F' + rr] = { t: 'n', f: r.rel === '<=' ? `C${rr}/D${rr}` : `D${rr}/C${rr}`, v: r.ratio, z: '0.0%' }; } });
+  ws['!cols'] = [{ wch: 34 }, { wch: 40 }, { wch: 12 }, { wch: 10 }, { wch: 6 }, { wch: 9 }, { wch: 8 }];
+  XLSX.utils.book_append_sheet(wb, ws, 'Checks');
+  A.stages.forEach(s => {
+    if (s.failed) return;
+    const rows = [['z (m)', 'δ (mm)', 'M (kN·m/m)', 'V (kN/m)', 'p_back (kPa)', 'p_front (kPa)']];
+    s.z.forEach((z, i) => rows.push([+z.toFixed(2), +(s.disp[i] * 1000).toFixed(3), +s.M[i].toFixed(3), +s.V[i].toFixed(3), +s.back[i].toFixed(3), +(s.front[i] + s.frontW[i]).toFixed(3)]));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), ('Stage_' + s.label).slice(0, 31));
+  });
+  const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  download(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fname('xlsx'));
+}
+
+/* ===== 이벤트 ===== */
+document.addEventListener('click', e => {
+  const b = e.target.closest('button,[data-rec]'); if (!b) return;
+  if (b.dataset.tab) { tab = b.dataset.tab; renderInputs(); return; }
+  if (b.dataset.st) { cur = +b.dataset.st; renderStages(); draw(); return; }
+  if (b.dataset.dl) { if (P.layers.length > 1) { P.layers.splice(+b.dataset.dl, 1); changed(true); } return; }
+  if (b.dataset.ds) { P.supports.splice(+b.dataset.ds, 1); changed(true); return; }
+  if (b.dataset.rec) { const el = $('rec-' + b.dataset.rec); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('hl'); setTimeout(() => el.classList.remove('hl'), 1600); } return; }
+  switch (b.id) {
+    case 'addL': { const l = P.layers[P.layers.length - 1]; P.layers.push({ ...l, n: t('layer') + ' ' + (P.layers.length + 1) }); changed(true); break; }
+    case 'addS': { const l = P.supports[P.supports.length - 1] || SAMPLE().supports[0]; P.supports.push({ ...l, label: `${P.supports.length + 1}`, depth: +l.depth + 3 }); changed(true); break; }
+    case 'bRun': run(); break;
+    case 'bOpt': optimize(); break;
+    case 'bUndo': if (undoP) { P = undoP; undoP = null; optLog = null; persist(); renderInputs(); run(); } break;
+    case 'bPdf': window.print(); break;
+    case 'bXls': exportXlsx(); break;
+    case 'bSave': download(new Blob([JSON.stringify(P, null, 2)], { type: 'application/json' }), fname('json')); break;
+  }
+});
+let tm;
+function changed(re) { persist(); optLog = null; if (re) renderInputs(); clearTimeout(tm); tm = setTimeout(run, 250); }
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.k) { P[el.dataset.k] = el.type === 'number' ? (el.value === '' ? '' : +el.value) : el.value; changed(el.dataset.k === 'wallType'); if (el.dataset.k === 'wallType') { P.wallSec = P.wallType === 'H_PILE' ? Engine.H_LIST[2] : Engine.SP_LIST[0]; renderInputs(); } }
+  else if (el.dataset.a) { const v = el.type === 'number' ? +el.value : el.value; P[el.dataset.a][+el.dataset.i][el.dataset.f] = v; changed(false); }
+});
+$('lang').innerHTML = LANGS.map(l => `<option value="${l}"${l === lang ? ' selected' : ''}>${LNAME[l]}</option>`).join('');
+$('lang').addEventListener('change', e => { lang = e.target.value; try { localStorage.setItem(LKEY, lang); } catch (x) {} renderInputs(); renderAll(); });
+$('fLoad').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(s => { try { const q = JSON.parse(s); if (q && q.layers && q.supports) { P = { ...SAMPLE(), ...q }; persist(); renderInputs(); run(); } } catch (x) {} });
+  e.target.value = '';
+});
+renderInputs(); run();
+}
+</script>
+</body>
+</html>
