@@ -28,10 +28,10 @@
   .brand small{display:block;color:var(--mute);font-size:11.5px;margin-top:6px;letter-spacing:.02em}
   .nav{padding:14px 10px;flex:1;overflow:auto}
   .nav .grp{font-size:11px;color:var(--mute);letter-spacing:.1em;padding:14px 12px 6px}
-  .nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;color:var(--sub);padding:8px 12px;border-radius:7px;font-size:13.5px}
-  .nav button:hover{background:var(--panel2);color:var(--text)}
+  .nav button,.nav a{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;color:var(--sub);padding:8px 12px;border-radius:7px;font-size:13.5px}
+  .nav button:hover,.nav a:hover{background:var(--panel2);color:var(--text)}
   .nav button.on{background:var(--panel2);color:var(--text);box-shadow:inset 2px 0 0 var(--accent)}
-  .nav button .dot{width:6px;height:6px;border-radius:50%;background:var(--line2)}
+  .nav .dot{width:6px;height:6px;border-radius:50%;background:var(--line2)}
   .nav button.on .dot{background:var(--accent)}
   .side .foot{padding:14px 20px;border-top:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--mute)}
   .side .foot b{display:block;color:var(--text);font-size:18px;font-weight:500;letter-spacing:.04em}
@@ -54,6 +54,10 @@
 
   /* tabs */
   .tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:20px}
+  .tabs a{color:var(--sub);padding:9px 14px;font-size:13.5px;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tabs a:hover{color:var(--accent)}
+  .ext{margin-left:auto;font-size:11px;color:var(--mute)}
+  .tabs .ext{margin-left:4px}
   .tabs button{background:none;border:0;color:var(--sub);padding:9px 14px;font-size:13.5px;border-bottom:2px solid transparent;margin-bottom:-1px}
   .tabs button:hover{color:var(--text)}
   .tabs button.on{color:var(--text);border-bottom-color:var(--accent)}
@@ -128,8 +132,14 @@
   .prog .x{position:absolute;top:10px;right:10px;background:none;border:0;color:var(--mute);font-size:12px;opacity:0}
   .prog:hover .x{opacity:1}
   .prog .x:hover{color:var(--ng)}
+  .feat{display:flex;align-items:center;gap:16px;background:linear-gradient(135deg,rgba(242,169,59,.10),var(--panel) 55%);border:1px solid var(--line2);border-radius:var(--radius);padding:18px 20px;transition:border-color .15s}
+  .feat:hover{border-color:var(--accent)}
+  .feat .ab{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-weight:700;background:var(--panel2);border:1px solid var(--accent);color:var(--accent);flex-shrink:0}
+  .feat b{font-size:15.5px;font-weight:600}
+  .feat p{color:var(--sub);font-size:12.5px;margin-top:2px}
+  @media(max-width:760px){.feat{flex-wrap:wrap}}
   .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  .toolbar input{max-width:260px}
+  .toolbar input{width:220px}
   dialog{background:var(--panel);color:var(--text);border:1px solid var(--line2);border-radius:12px;padding:22px;width:min(440px,92vw)}
   dialog::backdrop{background:rgba(0,0,0,.6)}
 
@@ -150,7 +160,7 @@
     <div class="grp">MAIN</div>
     <button data-page="home" class="on"><span class="dot"></span>홈</button>
     <div class="grp">CALCULATOR</div>
-    <button data-page="calc" data-tab="sci"><span class="dot"></span>공학 계산기</button>
+    <a href="https://wogud9977.vercel.app/cal" target="_blank" rel="noopener"><span class="dot"></span>공학 계산기<span class="ext">↗</span></a>
     <button data-page="calc" data-tab="unit"><span class="dot"></span>단위 환산</button>
     <button data-page="calc" data-tab="sect"><span class="dot"></span>단면 성능</button>
     <button data-page="calc" data-tab="beam"><span class="dot"></span>단순보 해석</button>
@@ -159,6 +169,7 @@
     <button data-page="calc" data-tab="rebar"><span class="dot"></span>철근 · 물량</button>
     <div class="grp">PROGRAMS</div>
     <button data-page="prog"><span class="dot"></span>해석 프로그램</button>
+    <a href="https://wogud9977.vercel.app/wall" target="_blank" rel="noopener"><span class="dot"></span>흙막이 탄소성 해석<span class="ext">↗</span></a>
   </nav>
   <div class="foot"><b id="sclock">--:--</b><span id="sdate"></span></div>
 </aside>
@@ -179,13 +190,14 @@
 
     <h2>계산기 바로가기</h2>
     <div class="grid g4" style="margin-bottom:28px">
-      <button class="quick" data-go="sci"><span class="ic">f(x)</span><b>공학 계산기</b><small>삼각함수 · 제곱근 · 기록</small></button>
+      <a class="quick" href="https://wogud9977.vercel.app/cal" target="_blank" rel="noopener"><span class="ic">f(x) ↗</span><b>공학 계산기</b><small>2줄 표시 · 삼각함수 · 메모리</small></a>
       <button class="quick" data-go="unit"><span class="ic">kN ⇄ tf</span><b>단위 환산</b><small>하중 · 응력 · 모멘트 · 길이</small></button>
       <button class="quick" data-go="sect"><span class="ic">I · Z</span><b>단면 성능</b><small>사각 · 원형 · 강관 · H형강</small></button>
       <button class="quick" data-go="beam"><span class="ic">M · δ</span><b>단순보 해석</b><small>등분포 · 집중하중</small></button>
       <button class="quick" data-go="earth"><span class="ic">Ka · Kp</span><b>토압 계산</b><small>Rankine 주동 · 수동 · 정지</small></button>
       <button class="quick" data-go="stress"><span class="ic">σ / fa</span><b>응력 검토</b><small>축력 + 휨 조합 검토</small></button>
       <button class="quick" data-go="rebar"><span class="ic">D10–D32</span><b>철근 · 물량</b><small>철근 중량 · 콘크리트 체적</small></button>
+      <a class="quick" href="https://wogud9977.vercel.app/wall" target="_blank" rel="noopener"><span class="ic">EP-BEAM ↗</span><b>흙막이 탄소성 해석</b><small>단계별 굴착 · 변위 · 모멘트 · 축력</small></a>
       <button class="quick" data-gopage="prog"><span class="ic">APP</span><b>해석 프로그램</b><small>등록된 프로그램 · 링크</small></button>
     </div>
 
@@ -216,37 +228,13 @@
     <h1>계산기</h1>
     <p class="lead">입력값을 바꾸면 결과가 바로 계산됩니다.</p>
     <div class="tabs" id="ctabs">
-      <button data-tab="sci">공학 계산기</button>
+      <a href="https://wogud9977.vercel.app/cal" target="_blank" rel="noopener">공학 계산기<span class="ext">↗</span></a>
       <button data-tab="unit">단위 환산</button>
       <button data-tab="sect">단면 성능</button>
       <button data-tab="beam">단순보 해석</button>
       <button data-tab="earth">토압 계산</button>
       <button data-tab="stress">응력 검토</button>
       <button data-tab="rebar">철근 · 물량</button>
-    </div>
-
-    <!-- scientific -->
-    <div class="calc" id="c-sci">
-      <div class="grid g2" style="align-items:start">
-        <div class="card sc">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-            <h2 style="margin:0">공학 계산기</h2>
-            <div class="seg" id="angMode"><button data-m="deg" class="on">DEG</button><button data-m="rad">RAD</button></div>
-          </div>
-          <div class="disp">
-            <input id="expr" placeholder="예) sqrt(3)*25^2/8" autocomplete="off">
-            <div class="out" id="out">0</div>
-          </div>
-          <div class="keys" id="keys"></div>
-          <p class="note">키보드 입력 가능 · Enter 계산 · Esc 지우기 · ans = 직전 결과</p>
-        </div>
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-            <h2 style="margin:0">계산 기록</h2><button class="btn sm" id="clrHist">지우기</button>
-          </div>
-          <div class="hist" id="hist"><span style="color:var(--mute)">기록이 없습니다.</span></div>
-        </div>
-      </div>
     </div>
 
     <!-- unit -->
@@ -426,6 +414,15 @@
         <button class="btn pri" id="pAdd">+ 프로그램 추가</button>
       </div>
     </div>
+    <div class="pcat">내 해석 프로그램</div>
+    <a class="feat" href="https://wogud9977.vercel.app/wall" target="_blank" rel="noopener">
+      <div class="ab">EP</div>
+      <div style="flex:1;min-width:0">
+        <b>흙막이 탄소성 해석</b>
+        <p>탄소성보법 · 단계별 굴착 · 지층/벽체/지보재 입력 → 변위 · 휨모멘트 · 전단력 · 토압 · 버팀보 축력</p>
+      </div>
+      <span class="btn pri">실행 ↗</span>
+    </a>
     <div id="pList"></div>
     <p class="note" style="margin-top:24px">웹 주소(http…)는 새 탭에서 열리고, PC 실행 경로(C:\…)를 입력하면 버튼을 누를 때 경로가 복사됩니다 — Win + R 실행창에 붙여넣어 실행하세요. 목록은 이 브라우저에 저장됩니다.</p>
   </section>
@@ -475,14 +472,13 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 function showPage(page, tab){
   $$('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + page));
   $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.page === page && (page !== 'calc' || b.dataset.tab === tab)));
-  if (page === 'calc') showTab(tab || 'sci');
+  if (page === 'calc') showTab(tab || 'unit');
   window.scrollTo(0,0);
 }
 function showTab(tab){
   $$('.calc').forEach(c => c.classList.toggle('on', c.id === 'c-' + tab));
   $$('#ctabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.page === 'calc' && b.dataset.tab === tab));
-  if (tab === 'sci') setTimeout(()=>$('#expr').focus(), 50);
 }
 $$('#nav button').forEach(b => b.onclick = () => showPage(b.dataset.page, b.dataset.tab));
 $$('#ctabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
@@ -502,59 +498,6 @@ tick(); setInterval(tick, 1000);
 /* ---------- memo ---------- */
 $('#memo').value = store.get('cw_memo', '');
 let memoT; $('#memo').oninput = e => { $('#memoState').textContent='저장 중…'; clearTimeout(memoT); memoT=setTimeout(()=>{ store.set('cw_memo', e.target.value); $('#memoState').textContent='자동 저장됨'; }, 400); };
-
-/* ---------- scientific calculator ---------- */
-let angle = 'deg', ans = 0, hist = store.get('cw_hist', []);
-const KEYS = [
-  ['sin','fn'],['cos','fn'],['tan','fn'],['√','fn'],['^','op'],
-  ['asin','fn'],['acos','fn'],['atan','fn'],['log','fn'],['ln','fn'],
-  ['7'],['8'],['9'],['(','op'],[')','op'],
-  ['4'],['5'],['6'],['×','op'],['÷','op'],
-  ['1'],['2'],['3'],['+','op'],['−','op'],
-  ['0'],['.'],['π','fn'],['ans','fn'],['AC','op'],
-  ['e','fn'],['x²','fn'],['abs','fn'],['⌫','op'],['=','eq']
-];
-$('#keys').innerHTML = KEYS.map(([k,c]) => `<button class="${c||''}" data-k="${k}">${k}</button>`).join('');
-const ex = $('#expr');
-function insert(t){ const s=ex.selectionStart??ex.value.length, e=ex.selectionEnd??ex.value.length; ex.value=ex.value.slice(0,s)+t+ex.value.slice(e); ex.focus(); ex.setSelectionRange(s+t.length,s+t.length); live(); }
-$('#keys').onclick = e => {
-  const k = e.target.dataset.k; if (!k) return;
-  const map = {'×':'*','÷':'/','−':'-','π':'pi','√':'sqrt(','x²':'^2'};
-  if (k==='=') return run();
-  if (k==='AC'){ ex.value=''; $('#out').textContent='0'; return ex.focus(); }
-  if (k==='⌫'){ ex.value=ex.value.slice(0,-1); live(); return ex.focus(); }
-  if (['sin','cos','tan','asin','acos','atan','log','ln','abs'].includes(k)) return insert(k+'(');
-  insert(map[k] ?? k);
-};
-$$('#angMode button').forEach(b => b.onclick = () => { angle=b.dataset.m; $$('#angMode button').forEach(x=>x.classList.toggle('on',x===b)); live(); });
-function evaluate(str){
-  let s = str.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/π/g,'pi').replace(/√/g,'sqrt').replace(/,/g,'');
-  if (!/^[0-9+\-*/^().\sa-z]*$/i.test(s)) throw 0;
-  const ok = ['sin','cos','tan','asin','acos','atan','sqrt','log','ln','abs','pi','e','ans'];
-  const words = s.match(/[a-z]+/gi) || [];
-  if (words.some(w => !ok.includes(w.toLowerCase()))) throw 0;
-  s = s.replace(/\^/g,'**');
-  const D = angle==='deg' ? Math.PI/180 : 1;
-  const f = new Function('sin','cos','tan','asin','acos','atan','sqrt','log','ln','abs','pi','e','ans', '"use strict";return (' + s + ');');
-  const r = f(x=>Math.sin(x*D), x=>Math.cos(x*D), x=>Math.tan(x*D), x=>Math.asin(x)/D, x=>Math.acos(x)/D, x=>Math.atan(x)/D,
-              Math.sqrt, Math.log10, Math.log, Math.abs, Math.PI, Math.E, ans);
-  if (typeof r !== 'number' || isNaN(r)) throw 0;
-  return Math.abs(r) < 1e-12 ? 0 : parseFloat(r.toPrecision(12));
-}
-function live(){ try{ $('#out').textContent = ex.value.trim()? fmt(evaluate(ex.value),10) : '0'; $('#out').style.color=''; }catch(e){ $('#out').style.color='var(--mute)'; } }
-function run(){
-  if (!ex.value.trim()) return;
-  try{ const r = evaluate(ex.value); ans = r; hist.unshift({e:ex.value, r}); hist = hist.slice(0,50); store.set('cw_hist',hist); drawHist(); $('#out').textContent = fmt(r,10); $('#out').style.color='var(--accent)'; ex.value=String(r); }
-  catch(e){ $('#out').textContent='입력 오류'; $('#out').style.color='var(--ng)'; }
-}
-function drawHist(){
-  $('#hist').innerHTML = hist.length ? hist.map((h,i)=>`<div data-i="${i}"><span>${esc(h.e)}</span><b>= ${fmt(h.r,10)}</b></div>`).join('') : '<span style="color:var(--mute)">기록이 없습니다.</span>';
-}
-$('#hist').onclick = e => { const d=e.target.closest('[data-i]'); if(d){ ex.value=String(hist[d.dataset.i].r); live(); ex.focus(); } };
-$('#clrHist').onclick = () => { hist=[]; store.set('cw_hist',hist); drawHist(); };
-ex.addEventListener('input', live);
-ex.addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDefault(); run(); } if(e.key==='Escape'){ ex.value=''; live(); } });
-drawHist();
 
 /* ---------- unit conversion ---------- */
 const G = 9.80665;
@@ -750,7 +693,7 @@ function pDraw(){
         <div class="top"><div class="ab">${esc(abbr(p.name))}</div><b>${esc(p.name)}</b></div>
         <p>${esc(p.desc||'')}</p>
         <div class="acts">
-          <button class="btn sm pri" data-open="${p.i}">${/^https?:/i.test(p.url||'') ? '열기' : (p.url ? '경로 복사' : '링크 없음')}</button>
+          <button class="btn sm pri" data-open="${p.i}">${(/^https?:/i.test(p.url||'') || /\.html?$/i.test(p.url||'') && !/^[a-z]:\\/i.test(p.url||'')) ? '열기' : (p.url ? '경로 복사' : '링크 없음')}</button>
           <button class="btn sm" data-edit="${p.i}">편집</button>
         </div>
       </div>`).join('') + '</div>';
@@ -761,7 +704,7 @@ $('#pList').onclick = e => {
   const t = e.target;
   if (t.dataset.open !== undefined){
     const u = progs[t.dataset.open].url || '';
-    if (/^https?:/i.test(u)) window.open(u, '_blank', 'noopener');
+    if (/^https?:/i.test(u) || /\.html?$/i.test(u) && !/^[a-z]:\\/i.test(u)) window.open(u, '_blank', 'noopener');
     else if (u){ (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(()=>toast('경로 복사됨 — Win + R 에 붙여넣기'), ()=>toast(u)); }
     else toast('편집에서 링크를 추가하세요');
   }
