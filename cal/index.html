@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공학용 계산기</title>
+<meta name="claude:search" content="A scientific (engineering) calculator drawn as a slim black handheld calculator with a grey two-line LCD, round shift keys, a four-way cursor pad, small black function keys with gold shift legends and large grey number keys. Type expressions with trig, hyperbolic and inverse functions, logs, powers, roots, factorial and scientific notation, move the cursor to edit, switch degrees and radians, use memory and Ans, and insert physical constants. A history list lets you reuse past calculations.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: precise, tactile, quiet — a classroom scientific calculator.
+   IDEA: a slim black handheld: grey two-line LCD, round shift keys, cursor pad, gold legends printed above keys.
+   PICTURE: the calculator itself, at the top, fully working.
+   COLOUR and TYPE: body #1b1c1f, LCD #c6cbc2, gold legends #d8b04a, grey number keys, orange DEL/AC; Noto Sans KR + JetBrains Mono on the LCD.
+   LAYOUT: calculator first; history and constants beside it on wide screens, below on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#0f1012);--ink:light-dark(#16181b,#e8e9ea);--mute:light-dark(#5b6068,#9aa0a8);--card:light-dark(#ffffff,#1a1b1e);--line:light-dark(#d9dce0,#2a2d32);--gold:#d8b04a;--orange:#e5782f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(4vw,10px)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1000px;margin:0 auto;display:grid;grid-template-columns:minmax(0,410px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr);max-width:430px}}
+h1{font-size:26px;line-height:1.1;margin:0 0 14px;font-weight:700}
+.calc{background:linear-gradient(90deg,#141518,#202125 12%,#1d1e21 88%,#121316);border-radius:30px 30px 42px 42px;padding:20px 16px 26px;box-shadow:0 0 0 1px #000,0 1px 0 1px #ffffff12 inset,0 28px 55px -22px #000c}
+.top{display:flex;justify-content:space-between;align-items:baseline;padding:0 8px 12px;color:#c9cbcf}
+.top b{font-size:15px;letter-spacing:.06em;font-weight:700}.top span{font-size:11px;color:#8b8f96}
+.lcdf{background:#2a2c30;border-radius:10px;padding:9px;box-shadow:inset 0 2px 4px #0008}
+.lcd{background:linear-gradient(#cfd4cb,#bcc2b8);border-radius:4px;padding:6px 12px 10px;color:#1b1e1a;font-family:"JetBrains Mono",ui-monospace,monospace;min-height:124px;display:flex;flex-direction:column;box-shadow:inset 0 2px 6px #0004}
+.ind{display:flex;gap:9px;font-size:11px;font-weight:600;min-height:17px;align-items:center}
+.ind span{opacity:.12}.ind span.on{opacity:1}
+.ind .bx{border:1.5px solid currentColor;border-radius:2px;padding:0 3px;line-height:1.25}
+.ind .r{margin-left:auto;opacity:.85}
+.expr{font-size:20px;white-space:nowrap;overflow-x:auto;text-align:left;min-height:34px;padding-top:4px;scrollbar-width:none}
+.expr::-webkit-scrollbar{display:none}
+.expr sub{font-size:.62em}.expr sup{font-size:.66em;vertical-align:.55em;line-height:0}
+.cur{display:inline-block;width:2px;height:1.05em;background:#1b1e1a;vertical-align:-2px;margin:0 -1px;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.res{display:flex;justify-content:flex-end;align-items:baseline;gap:10px;margin-top:auto}
+.out{font-size:clamp(28px,8vw,36px);font-weight:600;white-space:nowrap;overflow-x:auto;scrollbar-width:none;text-align:right}
+.out.pre{opacity:.4;font-size:21px}.out.err{font-size:21px}
+.copy{background:#1b1e1a14;border:0;border-radius:4px;font-size:11px;padding:3px 7px;color:#1b1e1a;flex:none;min-height:26px}
+</style>
+<main class="band">
+<div class="wrap">
+<section aria-label="계산기">
+<h1>공학용 계산기</h1>
+<div class="calc" id="calc">
+  <div class="top"><b>SCIENTIFIC</b><span>2-LINE DISPLAY</span></div>
+  <div class="lcdf"><div class="lcd" role="status" aria-live="polite">
+    <div class="ind"><span class="bx" id="iS">S</span><span id="iH">hyp</span><span id="iM">M</span><span class="bx r" id="iD">D</span><span id="iU">▲▼</span></div>
+    <div class="expr" id="expr"></div>
+    <div class="res"><button class="copy" id="copy" hidden>복사</button><div class="out" id="out">0</div></div>
+  </div></div>
+<style>
+.ctrl{display:grid;grid-template-columns:1fr 1fr 124px 1fr 1fr;align-items:center;gap:6px;margin:18px 2px 8px}
+.rc{display:flex;flex-direction:column;align-items:center;gap:3px}
+.rc i{font-style:normal;font-size:10.5px;color:var(--gold);font-weight:600;letter-spacing:.03em;min-height:14px}
+.rk{width:46px;height:34px;border-radius:50%;border:0;background:radial-gradient(circle at 50% 35%,#5a5d63,#2e3035 70%);box-shadow:0 3px 0 #08090a,0 0 0 1px #000;font-size:0}
+.rk.on{box-shadow:0 0 0 3px #d8b04a88,0 1px 0 #08090a}
+.rk:active{transform:translateY(2px);box-shadow:0 1px 0 #08090a}
+.pad{position:relative;width:124px;height:88px;border-radius:44px;background:radial-gradient(#3a3c41,#202226);box-shadow:0 0 0 1px #000,0 3px 0 #08090a}
+.pad button{position:absolute;border:0;background:none;color:#c9cbcf;font-size:13px;width:44px;height:44px}
+.pad .u{top:0;left:40px}.pad .d{bottom:0;left:40px}.pad .l{left:4px;top:22px}.pad .r{right:4px;top:22px}
+.pad button:active{color:var(--gold)}
+.pad::after{content:"";position:absolute;inset:30px 48px;border-radius:50%;background:#18191c;box-shadow:inset 0 1px 2px #000}
+</style>
+  <div class="ctrl" id="ctrl"></div>
+<style>
+.fk{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px 6px;margin-top:6px}
+.nk{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px 8px;margin-top:14px;padding:12px 8px 4px;margin-inline:-6px;border-radius:14px 14px 30px 30px;background:#222327;box-shadow:inset 0 1px 0 #ffffff0d}
+.cell{display:flex;flex-direction:column;align-items:stretch}
+.cell i{font-style:normal;font-size:10px;color:var(--gold);text-align:center;min-height:14px;line-height:14px;white-space:nowrap;overflow:hidden;font-weight:500;transition:color .15s,opacity .15s;opacity:.85}
+.calc.alt .cell i{opacity:1;color:#ffd563;text-shadow:0 0 6px #ffd56366}
+.k{border:0;border-radius:7px;min-height:32px;background:linear-gradient(#2c2e32,#151618);color:#eef0f2;font-size:13.5px;box-shadow:0 2px 0 #050506,0 0 0 1px #000,0 1px 0 #ffffff1c inset;touch-action:manipulation;-webkit-tap-highlight-color:transparent;padding:4px 1px;line-height:1.1}
+.k sup{font-size:.7em;line-height:0}
+.k:active,.k.hit{transform:translateY(2px);box-shadow:0 0 0 1px #000}
+.nk .k{min-height:46px;border-radius:9px;font-size:20px;background:linear-gradient(#7d8086,#5e6167);box-shadow:0 3px 0 #2b2d31,0 0 0 1px #111,0 1px 0 #ffffff33 inset}
+.nk .k.sm{font-size:15px}
+.nk .k.hot{background:linear-gradient(#ee8a45,#d6692a);color:#1c1208;font-size:15px;font-weight:600}
+.k.hy.on{color:var(--gold);box-shadow:0 0 0 2px #d8b04a99}
+@media(max-width:380px){.k{font-size:12px}.nk .k{min-height:42px;font-size:18px}.cell i{font-size:9px}.fk{gap:2px 4px}}
+</style>
+  <div class="fk" id="fk"></div>
+  <div class="nk" id="nk"></div>
+</div>
+</section>
+<style>
+.side{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:40px}
+@media(max-width:860px){.side{margin-top:0}}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tab{border:1px solid var(--line);background:none;border-radius:999px;padding:8px 16px;min-height:40px;font-size:15px}
+.tab[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.list{list-style:none;margin:0;padding:0;max-height:520px;overflow-y:auto}
+.list li+li{border-top:1px solid var(--line)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;background:none;border:0;text-align:left;padding:11px 4px;min-height:48px}
+.row:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.row .a{font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+.row .a sup{font-size:.7em}
+.row .b{font-family:"JetBrains Mono",monospace;font-size:16px;font-weight:600;white-space:nowrap;text-align:right}
+.row .n{font-size:15px}.row .u{font-size:13px;color:var(--mute)}
+.sym{display:inline-block;min-width:2.4em;font-family:"JetBrains Mono",monospace;font-weight:600;color:var(--orange)}
+.empty{color:var(--mute);font-size:15px;padding:18px 4px}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:13px;color:var(--mute);gap:8px;flex-wrap:wrap}
+.clr{border:1px solid var(--line);background:none;border-radius:8px;padding:6px 12px;min-height:36px;font-size:13px}
+.help{margin-top:16px;font-size:14px;color:var(--mute);line-height:1.6}
+.help b{color:var(--ink);font-weight:500}
+</style>
+<aside class="side">
+  <div class="tabs"><button class="tab" id="tH" aria-pressed="true">기록</button><button class="tab" id="tC" aria-pressed="false">물리 상수</button></div>
+  <ul class="list" id="list"></ul>
+  <div class="foot" id="foot"></div>
+  <div class="help"><b>SHIFT</b>를 누르면 키 위 금색 기능(sin⁻¹, eˣ, ∛, MC, M−)을 씁니다. <b>hyp</b> 다음 sin·cos·tan은 쌍곡선함수입니다. <b>◀ ▶</b>로 커서를 옮겨 중간을 고치고, <b>▲ ▼</b>로 지난 수식을 불러옵니다. <b>×10ˣ</b>는 지수 입력, <b>DRG</b>는 도/라디안 전환입니다. 2π, 3(4+1)처럼 곱셈 기호는 생략해도 되고 닫는 괄호는 자동으로 채워집니다. 키보드: 숫자·+−*/^()!% · Enter · Backspace · Esc · ←→↑↓.</div>
+</aside>
+</div>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const CTRL=[{t:'SHIFT',a:'shift',n:'SHIFT'},{t:'DRG',a:'deg',n:'도/라디안 전환'},null,{t:'MC',a:'mr',n:'MR, SHIFT: MC'},{t:'M−',a:'mp',n:'M+, SHIFT: M−'}];
+const CTRLB=['','','','MR','M+'];
+const FK=[
+ {l:'x<sup>−1</sup>',v:'^(-1)'},{l:'√',sl:'∛',v:'sqrt(',sv:'cbrt('},{l:'x<sup>2</sup>',sl:'x³',v:'^2',sv:'^3'},{l:'x<sup>y</sup>',sl:'ʸ√x',v:'^',sv:'^(1/'},{l:'log',sl:'10ˣ',v:'log(',sv:'10^('},{l:'ln',sl:'eˣ',v:'ln(',sv:'exp('},
+ {l:'(−)',v:'-'},{l:'x!',v:'!'},{l:'hyp',a:'hyp',c:'hy'},{l:'sin',sl:'sin⁻¹',v:'sin(',sv:'asin(',h:'sin'},{l:'cos',sl:'cos⁻¹',v:'cos(',sv:'acos(',h:'cos'},{l:'tan',sl:'tan⁻¹',v:'tan(',sv:'atan(',h:'tan'},
+ {l:'π',sl:'e',v:'pi',sv:'e'},{l:'Abs',v:'abs('},{l:'(',v:'('},{l:')',v:')'},{l:'%',v:'%'},{l:'Ran#',a:'rnd'}
+];
+const NK=[
+ {l:'7',v:'7'},{l:'8',v:'8'},{l:'9',v:'9'},{l:'DEL',a:'del',c:'hot'},{l:'AC',a:'ac',c:'hot'},
+ {l:'4',v:'4'},{l:'5',v:'5'},{l:'6',v:'6'},{l:'×',v:'*'},{l:'÷',v:'/'},
+ {l:'1',v:'1'},{l:'2',v:'2'},{l:'3',v:'3'},{l:'+',v:'+'},{l:'−',v:'-'},
+ {l:'0',v:'0'},{l:'•',v:'.'},{l:'×10<sup>x</sup>',v:'E',c:'sm'},{l:'Ans',v:'Ans',c:'sm'},{l:'=',a:'eq'}
+];
+const CONST=[
+ {id:'c',s:'c',n:'빛의 속도',v:299792458,u:'m/s'},
+ {id:'g',s:'g',n:'표준 중력가속도',v:9.80665,u:'m/s²'},
+ {id:'h',s:'h',n:'플랑크 상수',v:6.62607015e-34,u:'J·s'},
+ {id:'kB',s:'k<sub>B</sub>',n:'볼츠만 상수',v:1.380649e-23,u:'J/K'},
+ {id:'NA',s:'N<sub>A</sub>',n:'아보가드로 수',v:6.02214076e23,u:'mol⁻¹'},
+ {id:'qe',s:'q<sub>e</sub>',n:'기본 전하',v:1.602176634e-19,u:'C'},
+ {id:'me',s:'m<sub>e</sub>',n:'전자 질량',v:9.1093837015e-31,u:'kg'},
+ {id:'G',s:'G',n:'만유인력 상수',v:6.6743e-11,u:'m³/(kg·s²)'},
+ {id:'R',s:'R',n:'기체 상수',v:8.314462618,u:'J/(mol·K)'},
+ {id:'eps',s:'ε<sub>0</sub>',n:'진공 유전율',v:8.8541878128e-12,u:'F/m'},
+ {id:'mu',s:'μ<sub>0</sub>',n:'진공 투자율',v:1.25663706212e-6,u:'N/A²'}
+];
+const CV=Object.fromEntries(CONST.map(c=>[c.id,c.v]));
+const SYM=Object.fromEntries(CONST.map(c=>[c.id,c.s]));
+const FN=new Set(['sin','cos','tan','asin','acos','atan','sinh','cosh','tanh','asinh','acosh','atanh','ln','log','exp','sqrt','cbrt','abs']);
+let st={hist:[],deg:true,mem:0};
+try{const s=JSON.parse(localStorage.getItem('sci-calc-v1'));if(s)st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('sci-calc-v1',JSON.stringify(st))}catch(e){}};
+let ch=[],pos=0,shift=false,hyp=false,ans=0,done=false,last=null,tab='h',err='',hi=-1;
+if(st.hist.length)ans=st.hist[0].v;
+
+// ---------- evaluation ----------
+const sup=s=>s.replace(/[-0-9]/g,d=>'⁻⁰¹²³⁴⁵⁶⁷⁸⁹'['-0123456789'.indexOf(d)]);
+function fmt(x){if(x===0||Object.is(x,-0))return'0';const a=Math.abs(x);
+ if(a>=1e12||a<1e-6){let[m,e]=x.toExponential(9).split('e');m=m.replace(/\.?0+$/,'');return m+'×10'+sup(e.replace('+',''))}
+ return String(Number(x.toPrecision(12)))}
+const plain=x=>String(Number(x.toPrecision(12)));
+function gamma(z){if(z<.5)return Math.PI/(Math.sin(Math.PI*z)*gamma(1-z));z-=1;
+ const c=[.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+ let x=c[0];for(let i=1;i<9;i++)x+=c[i]/(z+i);const t=z+7.5;return Math.sqrt(2*Math.PI)*t**(z+.5)*Math.exp(-t)*x}
+function fact(n){if(n<0&&Number.isInteger(n))return NaN;if(Number.isInteger(n)){if(n>170)return Infinity;let r=1;for(let i=2;i<=n;i++)r*=i;return r}return gamma(n+1)}
+function pw(b,e){if(b<0&&!Number.isInteger(e)){const q=1/e,r=Math.round(q);if(Math.abs(q-r)<1e-10&&r%2!==0)return-Math.pow(-b,e)}return Math.pow(b,e)}
+const snap=v=>Math.abs(v)<1e-15?0:v;
+function trig(f,x){
+ if(st.deg){const r=((x%360)+360)%360;
+  if(f==='sin'){if(r%180===0)return 0;if(r===90)return 1;if(r===270)return-1}
+  if(f==='cos'){if(r===90||r===270)return 0;if(r===0)return 1;if(r===180)return-1}
+  if(f==='tan'){if(r%180===0)return 0;if(r%180===90)return NaN}
+  x=x*Math.PI/180}
+ return snap(Math[f](x))}
+const inv=v=>st.deg?v*180/Math.PI:v;
+function call(f,x){switch(f){
+ case'sin':case'cos':case'tan':return trig(f,x);
+ case'asin':return Math.abs(x)>1?NaN:inv(Math.asin(x));case'acos':return Math.abs(x)>1?NaN:inv(Math.acos(x));case'atan':return inv(Math.atan(x));
+ case'ln':return x<=0?NaN:Math.log(x);case'log':return x<=0?NaN:Math.log10(x);case'sqrt':return x<0?NaN:Math.sqrt(x);
+ default:return Math[f](x)}}
+function lex(s){const t=[];let i=0;while(i<s.length){const c=s[i];if(c===' '){i++;continue}
+ let m=s.slice(i).match(/^(\d+\.?\d*|\.\d+)(E[-+]?\d+)?/);if(m){t.push({k:'n',v:parseFloat(m[0].replace('E','e'))});i+=m[0].length;continue}
+ m=s.slice(i).match(/^[A-Za-z]+/);if(m){t.push({k:'i',v:m[0]});i+=m[0].length;continue}
+ if('+-*/^()!%'.includes(c)){t.push({k:c});i++;continue}
+ throw'syn'}return t}
+function evaluate(s){const t=lex(s);let p=0;const pk=()=>t[p]&&t[p].k;
+ const starts=()=>{const k=pk();return k==='n'||k==='i'||k==='('};
+ function expr(){let v=term();while(pk()==='+'||pk()==='-'){const o=t[p++].k,r=term();v=o==='+'?v+r:v-r}return v}
+ function term(){let v=unary();for(;;){const k=pk();if(k==='*'||k==='/'){p++;const r=unary();v=k==='*'?v*r:v/r}else if(starts())v*=unary();else return v}}
+ function unary(){if(pk()==='-'){p++;return-unary()}if(pk()==='+'){p++;return unary()}return power()}
+ function power(){const b=post();if(pk()==='^'){p++;if(p>=t.length)throw'syn';return pw(b,unary())}return b}
+ function post(){let v=prim();while(pk()==='!'||pk()==='%'){v=t[p++].k==='!'?fact(v):v/100}return v}
+ function paren(){p++;if(pk()===')')throw'syn';const v=expr();if(pk()===')')p++;else if(p<t.length)throw'syn';return v}
+ function prim(){const x=t[p];if(!x)throw'syn';
+  if(x.k==='n'){p++;return x.v}
+  if(x.k==='(')return paren();
+  if(x.k==='i'){p++;const n=x.v;
+   if(FN.has(n)){if(pk()==='(')return call(n,paren());return call(n,power())}
+   if(n==='pi')return Math.PI;if(n==='e')return Math.E;if(n==='Ans')return ans;
+   if(n in CV)return CV[n];throw'syn'}
+  throw'syn'}
+ if(!t.length)throw'syn';const v=expr();if(p<t.length)throw'syn';if(!isFinite(v))throw'math';return v}
+
+// ---------- display ----------
+const joined=a=>a.reduce((s,c)=>s+(/[A-Za-z]$/.test(s)&&/^[A-Za-z]/.test(c)?' ':'')+c,'');
+const DISP={asin:'sin⁻¹',acos:'cos⁻¹',atan:'tan⁻¹',asinh:'sinh⁻¹',acosh:'cosh⁻¹',atanh:'tanh⁻¹',sqrt:'√',cbrt:'∛',pi:'π','*':'×','/':'÷','-':'−',E:'ᴇ',abs:'Abs'};
+const show=s=>s.replace(/[A-Za-z]+|./g,m=>DISP[m]||SYM[m]||m.replace(/[<>&]/g,'')).replace(/\^(\d+(?:\.\d+)?|\(−1\))/g,'<sup>$1</sup>');
+function render(){
+ const cur=done?'':'<span class="cur"></span>';
+ $('expr').innerHTML=show(joined(ch.slice(0,pos)))+cur+show(joined(ch.slice(pos)));
+ const c=$('expr').querySelector('.cur');if(c&&pos<ch.length)c.scrollIntoView({block:'nearest',inline:'nearest'});else $('expr').scrollLeft=1e9;
+ const o=$('out');o.className='out';$('copy').hidden=true;
+ if(err){o.className='out err';o.textContent=err}
+ else if(done&&last!==null){o.textContent=fmt(last);$('copy').hidden=false}
+ else if(!ch.length)o.textContent='0';
+ else{try{o.textContent=fmt(evaluate(joined(ch)));o.classList.add('pre')}catch(e){o.textContent=''}}
+ $('iS').classList.toggle('on',shift);$('iH').classList.toggle('on',hyp);$('iM').classList.toggle('on',st.mem!==0);
+ $('iD').textContent=st.deg?'D':'R';$('iD').classList.add('on');$('iU').classList.toggle('on',st.hist.length>0);
+ $('calc').classList.toggle('alt',shift);
+ document.querySelectorAll('.k.hy').forEach(b=>b.classList.toggle('on',hyp));
+ $('ctrl').querySelector('.rk').classList.toggle('on',shift);
+ o.scrollLeft=1e9}
+
+// build keys
+$('ctrl').innerHTML=CTRL.map((k,i)=>k?`<div class="rc"><i>${i>2?k.t:k.t}</i><button class="rk" type="button" aria-label="${k.n}" data-i="${i}">${CTRLB[i]}</button>${i>2?`<i style="color:#c9cbcf">${CTRLB[i]}</i>`:''}</div>`:
+ `<div class="pad"><button class="u" data-m="u" aria-label="이전 기록">▲</button><button class="d" data-m="d" aria-label="다음 기록">▼</button><button class="l" data-m="l" aria-label="커서 왼쪽">◀</button><button class="r" data-m="r" aria-label="커서 오른쪽">▶</button></div>`).join('');
+$('ctrl').querySelectorAll('.rk').forEach(b=>b.addEventListener('click',()=>press({a:CTRL[+b.dataset.i].a})));
+$('ctrl').querySelectorAll('.pad button').forEach(b=>b.addEventListener('click',()=>press({a:b.dataset.m})));
+const cell=(k,g,i)=>`<div class="cell"><i>${k.sl||''}</i><button class="k ${k.c||''}" type="button" data-g="${g}" data-i="${i}">${k.l}</button></div>`;
+$('fk').innerHTML=FK.map((k,i)=>cell(k,'f',i)).join('');
+$('nk').innerHTML=NK.map((k,i)=>cell(k,'n',i)).join('');
+document.querySelectorAll('.k').forEach(b=>b.addEventListener('click',()=>press((b.dataset.g==='f'?FK:NK)[+b.dataset.i])));
+
+function insert(v){
+ if(done){ch=/^[+\-*/^!%]/.test(v)?['Ans']:[];pos=ch.length;done=false;last=null}
+ if(v==='E'&&!/[\d.]$/.test(ch[pos-1]||'')){ch.splice(pos,0,'1');pos++}
+ ch.splice(pos,0,v);pos++;hi=-1}
+function cur(){if(ch.length&&!done){try{return evaluate(joined(ch))}catch(e){return null}}return done&&last!==null?last:ans}
+function load(i){const h=st.hist[i];ch=h.c.slice();pos=ch.length;done=false;last=null}
+function press(k){
+ const s=shift;shift=false;err='';const a=k.a;
+ if(a==='shift'){shift=!s}
+ else if(a==='hyp'){hyp=!hyp}
+ else if(a==='deg'){st.deg=!st.deg;save();if(done&&ch.length){try{last=evaluate(joined(ch))}catch(e){}}}
+ else if(a==='ac'){ch=[];pos=0;done=false;last=null;hyp=false;hi=-1}
+ else if(a==='del'){if(done){done=false;last=null;pos=ch.length}if(pos>0){ch.splice(pos-1,1);pos--}}
+ else if(a==='l'||a==='r'){if(done){done=false;last=null;pos=a==='l'?ch.length:0}else pos=Math.max(0,Math.min(ch.length,pos+(a==='l'?-1:1)))}
+ else if(a==='u'||a==='d'){if(st.hist.length){hi=Math.max(0,Math.min(st.hist.length-1,hi+(a==='u'?1:-1)));if(a==='d'&&hi<0)hi=0;load(hi)}}
+ else if(a==='mr'){if(s){st.mem=0;save()}else insert(st.mem<0?'('+plain(st.mem)+')':plain(st.mem))}
+ else if(a==='mp'){const v=cur();if(v!==null){st.mem+=s?-v:v;save()}}
+ else if(a==='rnd')insert(String(Math.random().toFixed(3)));
+ else if(a==='eq')equals();
+ else if(k.h&&hyp){insert(s?'a'+k.h+'h(':k.h+'h(');hyp=false}
+ else insert(s&&k.sv?k.sv:k.v);
+ render()}
+function equals(){
+ if(!ch.length)return;const s=joined(ch);
+ try{const v=evaluate(s);last=v;ans=v;done=true;hi=-1;
+  if(!st.hist.length||st.hist[0].s!==s||st.hist[0].v!==v){st.hist.unshift({c:ch.slice(),s,v});st.hist=st.hist.slice(0,40);save()}
+  side()}
+ catch(e){err=e==='math'?'수학 오류':'구문 오류'}}
+$('copy').addEventListener('click',()=>{if(last===null)return;navigator.clipboard?.writeText(plain(last)).then(()=>{$('copy').textContent='복사됨';setTimeout(()=>$('copy').textContent='복사',1200)}).catch(()=>{})});
+
+// keyboard
+const KEYMAP={'*':'*','x':'*','/':'/','+':'+','-':'-','^':'^','(':'(',')':')','!':'!','%':'%','.':'.'};
+const ARR={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d',Enter:'eq','=':'eq',Backspace:'del',Escape:'ac'};
+document.addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key;let v=null,a=null;
+ if(/^\d$/.test(k))v=k;else if(k in KEYMAP)v=KEYMAP[k];else if(k in ARR)a=ARR[k];else return;
+ if(e.target.closest&&e.target.closest('button')&&(k==='Enter'||k===' '))return;
+ e.preventDefault();press(a?{a}:{v});
+ const b=[...document.querySelectorAll('.k')].find(x=>{const K=(x.dataset.g==='f'?FK:NK)[+x.dataset.i];return a?K.a===a:K.v===v&&!K.a});
+ if(b){b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),90)}});
+
+// ---------- side panel ----------
+function side(){
+ $('tH').setAttribute('aria-pressed',tab==='h');$('tC').setAttribute('aria-pressed',tab==='c');
+ const L=$('list'),F=$('foot');
+ if(tab==='h'){
+  L.innerHTML=st.hist.length?st.hist.map((h,i)=>`<li><button class="row" data-i="${i}"><span class="a">${show(h.s)}</span><span class="b">${fmt(h.v)}</span></button></li>`).join(''):'<li class="empty">아직 계산 기록이 없어요. = 를 누르면 여기에 쌓입니다.</li>';
+  F.innerHTML=st.hist.length?`<span>탭하면 수식을 다시 불러옵니다</span><button class="clr" id="clr">기록 지우기</button>`:'';
+  const c=$('clr');if(c)c.addEventListener('click',()=>{st.hist=[];hi=-1;save();side();render()});
+  L.querySelectorAll('.row').forEach(b=>b.addEventListener('click',()=>{load(+b.dataset.i);render()}));
+ }else{
+  L.innerHTML=CONST.map((c,i)=>`<li><button class="row" data-i="${i}"><span><span class="sym">${c.s}</span> <span class="n">${c.n}</span></span><span style="text-align:right"><span class="b">${fmt(c.v)}</span><br><span class="u">${c.u}</span></span></button></li>`).join('');
+  F.innerHTML='<span>탭하면 수식에 기호로 넣어집니다 (CODATA 값)</span>';
+  L.querySelectorAll('.row').forEach(b=>b.addEventListener('click',()=>{insert(CONST[+b.dataset.i].id);render()}));
+ }}
+$('tH').addEventListener('click',()=>{tab='h';side()});$('tC').addEventListener('click',()=>{tab='c';side()});
+render();side();
+}
+</script>
+</body>
+</html>
